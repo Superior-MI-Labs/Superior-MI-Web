@@ -10,7 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "node scripts/start.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.check.mjs"
   },
   "dependencies": {
     "@workos-inc/authkit-nextjs": "4.6.3",
