@@ -14,6 +14,7 @@ jobs:
       run:
         working-directory: hub
     env:
+      SMI_HUB_AUTH: enabled
       WORKOS_CLIENT_ID: client_fixture
       WORKOS_ISSUER: https://api.workos.com/user_management/client_fixture
       NEXT_PUBLIC_WORKOS_REDIRECT_URI: https://hub.example.test/callback
@@ -27,5 +28,5 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
-      - run: npm run build
+      - run: npm run build:hosted
       - run: node tests/runtime-smoke.mjs
