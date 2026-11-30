@@ -24,10 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-audit --no-fund
-      - name: Capture generated public dependency lock for review
-        run: |
-          node -e 'const s=require("node:fs").readFileSync("package-lock.json","utf8"); const compact=JSON.stringify(JSON.parse(s)); for(let i=0;i<compact.length;i+=1000)console.log("SMI_LOCK_"+i+":"+compact.slice(i,i+1000));'
+      - run: npm ci --no-audit --no-fund
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
       - run: npm run build
+      - run: node tests/runtime-smoke.mjs
