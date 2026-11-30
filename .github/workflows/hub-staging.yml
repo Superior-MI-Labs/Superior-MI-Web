@@ -1,0 +1,32 @@
+name: Hub staging qualification
+on:
+  pull_request:
+    paths:
+      - 'hub/**'
+      - '.github/workflows/hub-staging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-hub:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hub
+    env:
+      SMI_HUB_AUTH: enabled
+      WORKOS_CLIENT_ID: client_fixture
+      WORKOS_ISSUER: https://api.workos.com/user_management/client_fixture
+      NEXT_PUBLIC_WORKOS_REDIRECT_URI: https://hub.example.test/callback
+      WORKOS_COOKIE_PASSWORD: fixture-only-not-a-real-secret-123456789
+      WORKOS_COOKIE_MAX_AGE: '28800'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+      - run: npm run build:hosted
+      - run: node tests/runtime-smoke.mjs

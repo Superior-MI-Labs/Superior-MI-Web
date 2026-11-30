@@ -1,0 +1,17 @@
+# Superior MI Hub staging runtime
+
+Server-hosted account surface in Superior-MI-Web, not a second public website, site registry or identity store. Public Next.js export remains unchanged. AuthKit is used in keyless PKCE mode; no management API key. See https://workos.com/docs/sdks/authkit-nextjs and the organization platform ADR 001.
+
+## Hosting
+
+Use Node 24 and the locked dependency graph. Render free staging service, auto-deploy off during qualification, repository root build command `cd hub && npm ci --no-audit --no-fund && npm audit --omit=dev --audit-level=high && npm test && npm run build:hosted`; start `cd hub && npm start`.
+
+1. Set `SMI_HUB_AUTH=bootstrap` for initial deployment. Only GET /healthz responds successfully; all other requests return 503. No AuthKit configuration or cookies are loaded in this mode.
+2. Verify the actual Render HTTPS origin. In the dedicated staging AuthKit application register its exact /callback URL, /sign-in initiation URL, and / logout URI. Verify the session issuer (not the Connect issuer). Do not alter the default application or production.
+3. Set the variables in .env.example for that origin and application. Generate a fresh cryptographically random cookie encryption secret directly in Render's environment settings. Set a maximum cookie age of 28800 seconds and configure the WorkOS application's server-side session limits separately. Do not commit or paste secrets into chat or CI.
+4. Set `SMI_HUB_AUTH=enabled` and redeploy only when all settings are present. The build and startup both refuse incomplete configuration; a mismatch never silently downgrades to bootstrap.
+5. Verify live anonymous account denial and unbound callback rejection, then qualify real signup, login, logout, session expiry, account isolation, revocation and verified subject mapping across clients. No public site link or device enrollment until these gates pass.
+
+CI runs `npm ci`, dependency audit, config/bootstrap tests, production build, and a runtime smoke test with dummy identity configuration. The smoke does not prove valid WorkOS login. The Web CI/Pages workflow independently checks the static showcase.
+
+No device or MCP permissions, cloud uploads, or account data persistence are introduced. Coordinate Web #10, OpenAI-Plugin #2 and Browser Extension according to ADR 001.

@@ -1,0 +1,23 @@
+{
+  "name": "superior-mi-hub",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "node scripts/start.mjs",
+    "test": "node --test tests/*.check.mjs",
+    "build:hosted": "node scripts/build-hosted.mjs"
+  },
+  "dependencies": {
+    "@workos-inc/authkit-nextjs": "4.6.3",
+    "@workos-inc/node": "12.4.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  }
+}
