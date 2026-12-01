@@ -31,6 +31,22 @@ describe("projectRegistryToGraph", () => {
     }
   });
 
+  it("projects qualified public application dependencies without implying local device connectivity", () => {
+    const prefix = "ecosystem.technologies.applications.";
+    const graph = projectRegistryToGraph(siteRegistry);
+    for (const [source, target] of [["worlds", "atlas"], ["chatgpt-integration", "atlas"], ["chatgpt-integration", "nexus"]]) {
+      expect(graph.edges).toContainEqual(expect.objectContaining({
+        source: prefix + source,
+        target: prefix + target,
+        kind: "relationship",
+        relationshipType: "uses",
+      }));
+    }
+    expect(graph.edges.some((edge) => edge.kind === "relationship" &&
+      edge.source === prefix + "chatgpt-integration" && edge.target === prefix + "browser-extension")).toBe(false);
+    expect(graph.nodes.some((node) => node.id === "hub.account")).toBe(false);
+  });
+
   it("projects canonical hierarchy edges", () => {
     const graph = projectRegistryToGraph(siteRegistry);
 
