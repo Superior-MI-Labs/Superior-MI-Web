@@ -1,3 +1,4 @@
+import {PublicAppLibrary} from "../public-app-library";
 import {accountProfile} from "../../account-profile.mjs";
 import {withAuth,signOut} from "@workos-inc/authkit-nextjs";
 import {redirect} from "next/navigation";
@@ -13,5 +14,5 @@ export default async function Account(){
  return <><h1>Your account</h1><p>Manage your Superior MI identity. This staging account does not grant access to applications or devices.</p>
  <section className="panel" aria-labelledby="profile-title"><h2 id="profile-title">Profile</h2><dl><dt>Email</dt><dd>{profile.email}</dd><dt>Name</dt><dd>{profile.name}</dd></dl></section>
  <section className="panel" aria-labelledby="session-title"><h2 id="session-title">Session</h2><p>Signed in through WorkOS. Sign out to end this browser session.</p><SignOut/></section>
- <section className="panel" aria-labelledby="connections-title"><h2 id="connections-title">Connected applications and devices</h2><p>Connection management is not enabled in this staging release. No application or local device permissions are granted by this login.</p><a href="https://superior-mi-labs.github.io/Superior-MI-Web/">Explore Superior MI applications</a></section></>;
+ <section className="panel" aria-labelledby="connections-title"><h2 id="connections-title">Connected applications and devices</h2><p>Connection management is not enabled in this staging release. No application or local device permissions are granted by this login.</p></section><PublicAppLibrary/></>;
 }

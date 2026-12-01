@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'hub/**'
+      - 'src/registry/**'
       - '.github/workflows/hub-staging.yml'
   workflow_dispatch:
 permissions:
