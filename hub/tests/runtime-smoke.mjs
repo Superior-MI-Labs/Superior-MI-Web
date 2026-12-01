@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {checkEnabledBoundary} from "./auth-boundary.mjs";
 import {spawn} from "node:child_process";
 import {once} from "node:events";
 import {createServer} from "node:net";
@@ -15,16 +16,7 @@ try{
  assert.ok(landing,"Hub did not start");
  assert.equal(landing.status,200);
  assert.match(await landing.text(),/Superior MI/);
- for(const headers of [{},{cookie:"wos-session=invalid-fixture-cookie"}]){
-  const response=await request("/account",{headers});
-  assert.ok([302,303,307,308].includes(response.status),"anonymous/invalid session must redirect");
-  assert.equal(new URL(response.headers.get("location"),base).pathname,"/sign-in");
-  assert.ok(!(await response.text()).includes("Your account"));
- }
- const callback=await request("/callback?code=invalid-fixture-code&state=invalid-fixture-state");
- assert.ok(callback.status>=400&&callback.status<600||[302,303,307,308].includes(callback.status),"unbound callback must not return success");
- assert.ok(!/wos-session=(?!;|\s|$)[^;]+/.test(callback.headers.get("set-cookie")??""),"unbound callback must not mint a session");
- console.log("PASS Hub startup, anonymous account denial, invalid cookie denial, unbound callback denial");
+ await checkEnabledBoundary((path,headers)=>request(path,{headers:{"x-forwarded-proto":"https",...headers}}),{client:process.env.WORKOS_CLIENT_ID,callback:process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI});
 }finally{
  child.kill("SIGTERM");if(child.exitCode===null)await once(child,"exit");
 }

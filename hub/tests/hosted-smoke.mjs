@@ -1,5 +1,6 @@
 // Explicit, credential-free live qualification. No automatic login or tokens.
 import assert from "node:assert/strict";
+import {checkEnabledBoundary} from "./auth-boundary.mjs";
 const origin="https://superior-mi-hub.onrender.com";
 const mode=process.argv[2];
 assert.ok(["bootstrap","enabled"].includes(mode),"Specify expected deployment mode");
@@ -20,13 +21,6 @@ if(mode==="bootstrap"){
  const home=await request("/");
  assert.equal(home.status,200);
  assert.match(await home.text(),/Superior MI/);
- for(const headers of [{},{cookie:"wos-session=invalid-fixture-cookie"}]){
-  const r=await request("/account",15000,headers);
-  assert.ok([302,303,307,308].includes(r.status));
-  assert.equal(new URL(r.headers.get("location"),origin).href,origin+"/sign-in");
- }
- const callback=await request("/callback?code=invalid-fixture&state=invalid-fixture");
- assert.ok(callback.status>=400&&callback.status<600||[302,303,307,308].includes(callback.status));
- assert.ok(!/wos-session=(?!;|\s|$)[^;]+/.test(callback.headers.get("set-cookie")??""));
+ await checkEnabledBoundary((path,headers)=>request(path,15000,headers),{client:"client_01M8Q41EY46JE0E1ND3CW2JCVG",callback:origin+"/callback"});
 }
 console.log("PASS live Hub "+mode+" unauthenticated boundary. Real login and account isolation are separate gates.");
