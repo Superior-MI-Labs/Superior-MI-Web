@@ -59,6 +59,25 @@ describe("SiteRegistry", () => {
     ).toEqual(["Superior MI", "Ecosystem", "Energy"]);
   });
 
+  it("rejects non-public and unsafe project repository references", () => {
+    const fixture: SiteNodeDefinition = {
+      id: "ecosystem.fixture",
+      parent: "ecosystem",
+      slug: "fixture",
+      title: "Fixture",
+      shortTitle: "Fixture",
+      summary: "Fixture.",
+      type: "product",
+      status: "building",
+      visibility: "public",
+    };
+    for (const projectRepository of ["", "../elsewhere", "https://example.org", "a/b", "a?x", "a#b", "a%2Fb", "a b"]) {
+      expect(() => createSiteRegistry([...SITE_NODES, { ...fixture, projectRepository }])).toThrow(/Invalid public project repository/);
+    }
+    expect(() => createSiteRegistry([...SITE_NODES, { ...fixture, visibility: "authenticated", projectRepository: "Example" }])).toThrow(/Invalid public project repository/);
+    expect(createSiteRegistry([...SITE_NODES, { ...fixture, projectRepository: "Example-Project" }]).requireNode(fixture.id).projectRepository).toBe("Example-Project");
+  });
+
   it("rejects duplicate ids", () => {
     expect(() =>
       createSiteRegistry([...SITE_NODES, SITE_NODES[1]]),
