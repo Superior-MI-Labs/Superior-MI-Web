@@ -10,11 +10,7 @@ interface NodePageShellProps {
 
 export function NodePageShell({ node, children }: NodePageShellProps) {
   const breadcrumbs = siteRegistry.getBreadcrumbs(node.id);
-  const related = (node.relationships ?? [])
-    .map((relationship) => ({ relationship, node: siteRegistry.getNode(relationship.target) }))
-    .filter((item): item is { relationship: NonNullable<typeof node.relationships>[number]; node: SiteNodeDefinition } =>
-      Boolean(item.node && item.node.visibility === "public"),
-    );
+  const connections = siteRegistry.getPublicConnections(node.id);
 
   return (
     <main className="node-page">
@@ -42,17 +38,26 @@ export function NodePageShell({ node, children }: NodePageShellProps) {
 
       {children}
 
-      {related.length > 0 ? (
+      {connections.length > 0 ? (
         <section className="node-page__section" aria-labelledby="related-title">
           <h2 id="related-title">Connected areas</h2>
-          <div className="relationship-list">
-            {related.map(({ relationship, node: relatedNode }) => (
-              <Link href={siteRegistry.getRoute(relatedNode.id)} key={node.id + ":" + relationship.type + ":" + relatedNode.id}>
-                <span>{relationship.type}</span>
-                <strong>{relatedNode.shortTitle}</strong>
-              </Link>
-            ))}
-          </div>
+          {(["outgoing", "incoming"] as const).map((direction) => {
+            const group = connections.filter((connection) => connection.direction === direction);
+            if (!group.length) return null;
+            return (
+              <div key={direction} className="relationship-group">
+                <h3>{direction === "outgoing" ? "Connections from this area" : "Connections to this area"}</h3>
+                <div className="relationship-list">
+                  {group.map((connection) => (
+                    <Link href={siteRegistry.getRoute(connection.node.id)} key={connection.type + ":" + connection.node.id}>
+                      <span>{connection.type}</span>
+                      <strong>{connection.node.shortTitle}</strong>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </section>
       ) : null}
 

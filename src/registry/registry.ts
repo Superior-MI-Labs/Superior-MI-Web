@@ -1,5 +1,6 @@
 import type {
   SiteBreadcrumb,
+  PublicSiteConnection,
   SiteNodeDefinition,
   SiteRegistry,
 } from "./types";
@@ -179,6 +180,30 @@ export function createSiteRegistry(
 
     getChildren(id: string) {
       return Object.freeze([...(children.get(id) ?? [])]);
+    },
+
+    getPublicConnections(id: string) {
+      const selected = byId.get(id);
+      if (!selected || selected.visibility !== "public") return Object.freeze([]);
+      const connections = new Map<string, PublicSiteConnection>();
+      for (const source of frozenNodes) {
+        if (source.visibility !== "public") continue;
+        for (const relationship of source.relationships ?? []) {
+          const target = byId.get(relationship.target);
+          if (!target || target.visibility !== "public") continue;
+          const connection: PublicSiteConnection | undefined =
+            source.id === id ? { node: target, type: relationship.type, direction: "outgoing" } :
+            target.id === id ? { node: source, type: relationship.type, direction: "incoming" } :
+            undefined;
+          if (connection) {
+            connections.set(`${connection.direction}:${connection.type}:${connection.node.id}`, Object.freeze(connection));
+          }
+        }
+      }
+      return Object.freeze([...connections.values()].sort((a, b) =>
+        a.direction.localeCompare(b.direction) ||
+        a.node.id.localeCompare(b.node.id) ||
+        a.type.localeCompare(b.type)));
     },
 
     getAncestors(id: string) {
