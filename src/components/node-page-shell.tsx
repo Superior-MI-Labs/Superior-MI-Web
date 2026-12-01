@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { SiteNodeDefinition } from "@/registry";
 import { siteRegistry } from "@/registry";
+import { publicProjectDestinations } from "@/registry/public-projects";
 
 interface NodePageShellProps {
   node: SiteNodeDefinition;
@@ -11,6 +12,7 @@ interface NodePageShellProps {
 export function NodePageShell({ node, children }: NodePageShellProps) {
   const breadcrumbs = siteRegistry.getBreadcrumbs(node.id);
   const connections = siteRegistry.getPublicConnections(node.id);
+  const destinations = publicProjectDestinations(node);
 
   return (
     <main className="node-page">
@@ -28,10 +30,10 @@ export function NodePageShell({ node, children }: NodePageShellProps) {
         <p className="eyebrow">{node.type}</p>
         <h1>{node.title}</h1>
         <p className="node-page__summary">{node.summary}</p>
-        {node.projectRepository ? (
+        {destinations ? (
           <div className="project-links" aria-label="Project resources">
-            <a className="primary-link" href={`https://superior-mi-labs.github.io/${node.projectRepository}/`} rel="noreferrer">Project website</a>
-            <a className="primary-link" href={`https://github.com/Superior-MI-Labs/${node.projectRepository}`} rel="noreferrer">Source repository</a>
+            <a className="primary-link" href={destinations.website} rel="noreferrer">Project website</a>
+            <a className="primary-link" href={destinations.source} rel="noreferrer">Source repository</a>
           </div>
         ) : null}
       </section>
