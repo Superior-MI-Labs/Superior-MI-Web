@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {checkEnabledBoundary} from "./auth-boundary.mjs";
+import {checkPublicLibrary} from "./public-library.mjs";
 import {spawn} from "node:child_process";
 import {once} from "node:events";
 import {createServer} from "node:net";
@@ -15,13 +16,7 @@ try{
  for(let i=0;i<50;i++){if(child.exitCode!==null)throw Error("Hub exited: "+output);try{landing=await request("/");break}catch{await delay(200)}}
  assert.ok(landing,"Hub did not start");
  assert.equal(landing.status,200);
- const html=await landing.text();
- assert.match(html,/Superior MI/);
- assert.match(html,/Application library/);
- for(const slug of ["Superior-MI-Icon-Atlas","Atlas-Worlds","Backyard-Theorists","Interactive-Tabletop","Superior-MI-Studio","Browser-Extension","OpenAI-Plugin"]){
-  assert.ok(html.includes("https://superior-mi-labs.github.io/"+slug+"/"),"missing public launch destination "+slug);
- }
- assert.ok(!html.includes("hub.account"),"private registry node leaked into public library");
+ await checkPublicLibrary(path=>request(path),{requireDedicated:true});
  await checkEnabledBoundary((path,headers)=>request(path,{headers:{"x-forwarded-proto":"https",...headers}}),{client:process.env.WORKOS_CLIENT_ID,callback:process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI},{recovery:true});
 }finally{
  child.kill("SIGTERM");if(child.exitCode===null)await once(child,"exit");

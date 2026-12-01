@@ -1,0 +1,36 @@
+// Credential-free check shared by deployed and built-runtime smoke tests.
+// The previous staging release presented the same library on its home page.
+import assert from "node:assert/strict";
+
+const projectSlugs=["Superior-MI-Icon-Atlas","Atlas-Worlds","Backyard-Theorists","Interactive-Tabletop","Superior-MI-Studio","Browser-Extension","OpenAI-Plugin"];
+
+export async function checkPublicLibrary(request,{requireDedicated=false}={}){
+ const home=await request("/");
+ assert.equal(home.status,200);
+ const html=await home.text();
+ assert.match(html,/Superior MI/);
+ const dedicated=html.includes('href="/applications"');
+ if(requireDedicated)assert.ok(dedicated,"Hub home must link to canonical applications route");
+ let library=html;
+ if(dedicated){
+  assert.match(html,/Hub navigation/);
+  assert.ok(html.includes('href="/account"'),"account navigation missing");
+  assert.ok(!html.includes("https://superior-mi-labs.github.io/Superior-MI-Icon-Atlas/"),"home duplicated application directory");
+  const page=await request("/applications");
+  assert.equal(page.status,200);
+  assert.match(page.headers.get("cache-control")??"",/no-store/i);
+  assert.equal(page.headers.get("referrer-policy"),"no-referrer");
+  assert.ok(!page.headers.getSetCookie().some(cookie=>/^wos-session=[^;\s]+/.test(cookie)),"public library minted a session");
+  library=await page.text();
+  assert.match(library,/Hub navigation/);
+  assert.ok(library.includes('href="/account"'),"account navigation missing from library");
+ }
+ assert.match(library,/Application library/);
+ for(const slug of projectSlugs){
+  assert.ok(library.includes("https://superior-mi-labs.github.io/"+slug+"/"),"missing public project destination "+slug);
+  assert.ok(library.includes("https://github.com/Superior-MI-Labs/"+slug),"missing public project source "+slug);
+ }
+ assert.ok(!library.includes("hub.account"),"nonpublic registry node in application directory");
+ assert.ok(!library.includes("Your account"),"account profile returned in public library");
+ console.log("PASS public application library ("+(dedicated?"dedicated route":"legacy home layout")+")");
+}
