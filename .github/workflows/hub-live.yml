@@ -4,6 +4,7 @@ on:
     paths:
       - 'hub/tests/hosted-smoke.mjs'
       - 'hub/tests/auth-boundary.mjs'
+      - 'hub/tests/public-library.mjs'
       - '.github/workflows/hub-live.yml'
   workflow_dispatch:
     inputs:
