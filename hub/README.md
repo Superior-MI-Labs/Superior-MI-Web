@@ -12,6 +12,6 @@ Use Node 24 and the locked dependency graph. Render free staging service, auto-d
 4. Set `SMI_HUB_AUTH=enabled` and redeploy only when all settings are present. The build and startup both refuse incomplete configuration; a mismatch never silently downgrades to bootstrap.
 5. Verify live anonymous account denial and unbound callback rejection, then qualify real signup, login, logout, session expiry, account isolation, revocation and verified subject mapping across clients. No public site link or device enrollment until these gates pass.
 
-CI runs `npm ci`, dependency audit, config/bootstrap tests, production build, and a runtime smoke test with dummy identity configuration. The smoke does not prove valid WorkOS login. The Web CI/Pages workflow independently checks the static showcase.
+CI runs `npm ci`, dependency audit, config/bootstrap tests, production build, and a runtime smoke test with dummy identity configuration. The enabled-mode smoke verifies exact provider/callback parameters, S256, fresh sealed state, host-only secure verifier cookies, internal-header rejection, account denial and missing/mismatched callback state. The same checks run against the HTTPS deployment when enabled; no credentials or real authorization codes are required. The smoke does not prove valid WorkOS login. The Web CI/Pages workflow independently checks the static showcase.
 
 No device or MCP permissions, cloud uploads, or account data persistence are introduced. Coordinate Web #10, OpenAI-Plugin #2 and Browser Extension according to ADR 001.
