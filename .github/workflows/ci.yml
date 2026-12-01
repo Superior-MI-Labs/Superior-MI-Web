@@ -51,6 +51,11 @@ jobs:
           test -f out/.nojekyll
           test -d out/_next
 
+      - name: Record artifact revision
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > out/release-commit.txt
+          test "$(cat out/release-commit.txt)" = "$GITHUB_SHA"
+
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
@@ -71,3 +76,30 @@ jobs:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify published revision and application routes
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          origin='https://superior-mi-labs.github.io/Superior-MI-Web'
+          revision_url="$origin/release-commit.txt?revision=$GITHUB_SHA"
+          matched=false
+          for attempt in {1..12}; do
+            if published=$(curl --proto '=https' --fail --silent --show-error --max-time 10 --header 'Cache-Control: no-cache' "$revision_url") && [[ "$published" == "$GITHUB_SHA" ]]; then
+              matched=true
+              break
+            fi
+            sleep 5
+          done
+          test "$matched" = true
+          page=$(mktemp)
+          trap 'rm -f "$page"' EXIT
+          for project in atlas worlds nexus tabletop studio browser-extension chatgpt-integration; do
+            status=$(curl --proto '=https' --fail --silent --show-error --max-time 15 --output "$page" --write-out '%{http_code}' "$origin/ecosystem/technologies/applications/$project/?revision=$GITHUB_SHA")
+            test "$status" = 200
+            if [[ "$project" == atlas ]]; then
+              grep -Fq 'https://superior-mi-labs.github.io/Superior-MI-Icon-Atlas/' "$page"
+            fi
+          done
+          test "$(curl --proto '=https' --fail --silent --show-error --max-time 10 --header 'Cache-Control: no-cache' "$revision_url")" = "$GITHUB_SHA"
+          printf 'PASS published Pages revision %s and seven application routes\n' "$GITHUB_SHA"
