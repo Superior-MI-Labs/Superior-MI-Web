@@ -16,7 +16,7 @@ jobs:
     env:
       SMI_HUB_AUTH: enabled
       WORKOS_CLIENT_ID: client_fixture
-      WORKOS_ISSUER: https://api.workos.com/user_management/client_fixture
+      WORKOS_ISSUER: https://api.workos.com/user_management/client_environment
       NEXT_PUBLIC_WORKOS_REDIRECT_URI: https://hub.example.test/callback
       WORKOS_COOKIE_PASSWORD: fixture-only-not-a-real-secret-123456789
       WORKOS_COOKIE_MAX_AGE: '28800'
