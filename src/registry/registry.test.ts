@@ -78,6 +78,36 @@ describe("SiteRegistry", () => {
     expect(createSiteRegistry([...SITE_NODES, { ...fixture, projectRepository: "Example-Project" }]).requireNode(fixture.id).projectRepository).toBe("Example-Project");
   });
 
+  it("derives incoming and outgoing connections without reversing authored semantics", () => {
+    const prefix = "ecosystem.technologies.applications.";
+    const atlas = siteRegistry.getPublicConnections(prefix + "atlas");
+    expect(atlas).toEqual(expect.arrayContaining([
+      expect.objectContaining({ direction: "incoming", type: "uses", node: expect.objectContaining({ id: prefix + "worlds" }) }),
+      expect.objectContaining({ direction: "incoming", type: "uses", node: expect.objectContaining({ id: prefix + "chatgpt-integration" }) }),
+    ]));
+    const plugin = siteRegistry.getPublicConnections(prefix + "chatgpt-integration");
+    expect(plugin).toEqual(expect.arrayContaining([
+      expect.objectContaining({ direction: "outgoing", type: "uses", node: expect.objectContaining({ id: prefix + "atlas" }) }),
+      expect.objectContaining({ direction: "outgoing", type: "uses", node: expect.objectContaining({ id: prefix + "nexus" }) }),
+    ]));
+    expect(plugin.some((connection) => connection.node.id === prefix + "browser-extension")).toBe(false);
+  });
+
+  it("omits private relationships in both directions and deduplicates public connections", () => {
+    const atlas = "ecosystem.technologies.applications.atlas";
+    const worlds = "ecosystem.technologies.applications.worlds";
+    const nodes: SiteNodeDefinition[] = SITE_NODES.map((node) =>
+      node.id === "hub.account" ? { ...node, relationships: [{ target: atlas, type: "uses" }] } :
+      node.id === atlas ? { ...node, relationships: [{ target: "hub.account", type: "related" }] } :
+      node.id === worlds ? { ...node, relationships: [{ target: atlas, type: "uses" }, { target: atlas, type: "uses" }] } : node);
+    const registry = createSiteRegistry(nodes);
+    const connections = registry.getPublicConnections(atlas);
+    expect(connections.some((connection) => connection.node.id === "hub.account")).toBe(false);
+    expect(connections.filter((connection) => connection.node.id === worlds && connection.direction === "incoming")).toHaveLength(1);
+    expect(registry.getPublicConnections("hub.account")).toEqual([]);
+    expect(registry.getPublicConnections("unknown")).toEqual([]);
+  });
+
   it("rejects duplicate ids", () => {
     expect(() =>
       createSiteRegistry([...SITE_NODES, SITE_NODES[1]]),
