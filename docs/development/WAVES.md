@@ -100,7 +100,7 @@ Exit:
 Implement:
 
 - NodePageShell;
-- page renderer registry;
+- shared standard page content; specialized renderer dispatch only when needed;
 - initial page types;
 - related-node presentation;
 - status presentation;
