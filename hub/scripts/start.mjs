@@ -1,8 +1,8 @@
 import {spawn} from "node:child_process";
 import {createServer} from "node:http";
-import {hubConfig,hostedMode} from "../config.mjs";
+import {hubConfig,hostedMode,safeConfigDiagnostic} from "../config.mjs";
 let mode;
-try{mode=hostedMode();if(mode==="enabled")hubConfig()}catch{console.error("Hub startup refused: verify staging authentication configuration.");process.exit(1)}
+try{mode=hostedMode();if(mode==="enabled")hubConfig()}catch(error){console.error("Hub startup refused: "+safeConfigDiagnostic(error));process.exit(1)}
 if(mode==="bootstrap"){
  const port=Number(process.env.PORT);
  if(!Number.isInteger(port)||port<1||port>65535)throw Error("Invalid port");
