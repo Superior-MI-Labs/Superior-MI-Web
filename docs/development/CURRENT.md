@@ -16,6 +16,10 @@ PR #18 also updates the root Next.js pin to the version already qualified in the
 
 Seven existing public projects are represented as normal child nodes of Applications. Project repository visibility and owner-documented Pages links were checked before authoring. The existing route, graph, search, breadcrumb and shared page shell derive from SiteRegistry. No duplicate app catalog, live availability claim, account grant or staging Hub link. PR #22 passed build qualification and merged at 2af7834. Actual Pages publication remains unverified. The existing Web CI and Pages workflow now records its exact artifact revision in release-commit.txt and checks the published revision and all seven project routes after deployment. This provides release evidence, not a second deployment system; a failed public check does not roll back Pages. The marker identifies the served artifact, not a user, session or account.
 
+## Qualified application relationships
+
+The public graph describes development-time resource dependencies: Worlds uses Atlas; the hosted Plugin reads public Atlas and Nexus data. These are reviewed resource paths, not a live device connection or grant. The Plugin's hosted public catalog milestone is verified; secure installation pairing is not. Hub is marked building because staging identity works but public account onboarding and connection management are not released. The canonical SiteRegistry remains the only public relationship authority.
+
 ## Account Hub
 
 Hosted Hub staging at https://superior-mi-hub.onrender.com/ has verified Google authentication, independent account display and targeted session revocation/re-login. See Web #10, hub/README.md and hub/docs/live-account-qualification.md. Cross-client identity mapping and installation possession remain independent security gates; do not expose public onboarding or remote permissions yet. The Hub owns account presentation, not app data or local grants.

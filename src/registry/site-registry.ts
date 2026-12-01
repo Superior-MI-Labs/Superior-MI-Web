@@ -109,7 +109,8 @@ export const SITE_NODES = [
     "type": "product",
     "status": "building",
     "visibility": "public",
-    "projectRepository": "Atlas-Worlds"
+    "projectRepository": "Atlas-Worlds",
+    "relationships": [{ "target": "ecosystem.technologies.applications.atlas", "type": "uses" }]
   },
   {
     "id": "ecosystem.technologies.applications.nexus",
@@ -165,11 +166,15 @@ export const SITE_NODES = [
     "slug": "chatgpt-integration",
     "title": "Superior MI ChatGPT Integration",
     "shortTitle": "AI Plugin",
-    "summary": "Reviewed AI tool integration for public resources and development testing; local device access is not released.",
+    "summary": "Authenticated hosted development integration for public Atlas and Nexus resources. Public distribution and local device access are not released.",
     "type": "product",
     "status": "building",
     "visibility": "public",
-    "projectRepository": "OpenAI-Plugin"
+    "projectRepository": "OpenAI-Plugin",
+    "relationships": [
+      { "target": "ecosystem.technologies.applications.atlas", "type": "uses" },
+      { "target": "ecosystem.technologies.applications.nexus", "type": "uses" }
+    ]
   },
   {
     id: "ecosystem.technologies.platform",
@@ -468,9 +473,9 @@ export const SITE_NODES = [
     title: "Superior MI Hub",
     shortTitle: "Hub",
     summary:
-      "The planned authenticated home for Superior MI applications, projects, developer resources, compute, and account services.",
+      "The staging account foundation is operational. Shared application and device management remain in development.",
     type: "utility",
-    status: "planned",
+    status: "building",
     visibility: "public",
     layout: { importance: "primary" },
   },
@@ -541,9 +546,9 @@ export const SITE_NODES = [
     title: "Account",
     shortTitle: "Account",
     summary:
-      "A planned authenticated account and identity settings area.",
+      "The staging Hub provides authenticated account identity; broader account management is still in development.",
     type: "utility",
-    status: "planned",
+    status: "building",
     visibility: "authenticated",
   },
 ] as const satisfies readonly SiteNodeDefinition[];
