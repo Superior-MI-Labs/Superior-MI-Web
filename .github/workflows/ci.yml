@@ -43,6 +43,11 @@ jobs:
         run: |
           test -f out/index.html
           test -f out/ecosystem/technologies/air/index.html
+          for project in atlas worlds nexus tabletop studio browser-extension chatgpt-integration; do
+            test -f "out/ecosystem/technologies/applications/$project/index.html"
+          done
+          grep -Fq 'https://superior-mi-labs.github.io/Superior-MI-Icon-Atlas/' out/ecosystem/technologies/applications/atlas/index.html
+          test ! -e out/hub/account/index.html
           test -f out/.nojekyll
           test -d out/_next
 
