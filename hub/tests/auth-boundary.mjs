@@ -49,7 +49,10 @@ export async function checkEnabledBoundary(request,expected){
  const b=await initiation(request,"/sign-up",expected);
  assert.ok(a.state!==b.state&&a.challenge!==b.challenge,"independent requests reused OAuth state or challenge");
  // Caller-supplied internal redirect headers must never override the fixed callback.
- await initiation(request,"/sign-in",expected,{"x-redirect-uri":"https://evil.example/callback","x-url":"https://evil.example/"});
+ const forged=await request("/sign-in",{"x-redirect-uri":"https://evil.example/callback","x-url":"https://evil.example/"});
+ checkHeaders(forged);
+ assert.equal(forged.status,400,"untrusted internal headers must be rejected");
+ assert.ok(!forged.headers.has("location")&&!hasLiveSession(forged),"forged header request produced auth redirect or session");
  await badCallback(request,{code:"invalid-fixture",state:a.state}); // absent cookie
  await badCallback(request,{code:"invalid-fixture",state:b.state},{cookie:a.cookie}); // mismatched state
  await badCallback(request,{code:"invalid-fixture"},{cookie:a.cookie}); // absent state
