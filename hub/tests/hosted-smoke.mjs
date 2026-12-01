@@ -11,7 +11,7 @@ const health=await request("/healthz",90000);
 assert.equal(health.status,200);
 assert.deepEqual(await health.json(),{status:"ok",mode});
 if(mode==="bootstrap"){
- for(const path of ["/","/account","/sign-in","/sign-up","/callback?code=invalid-fixture","/unknown"]){
+ for(const path of ["/","/account","/sign-in","/sign-up","/sign-in-error","/callback?code=invalid-fixture","/unknown"]){
   const r=await request(path);
   assert.equal(r.status,503,path);
   assert.equal(r.headers.get("cache-control"),"no-store");
@@ -21,6 +21,7 @@ if(mode==="bootstrap"){
  const home=await request("/");
  assert.equal(home.status,200);
  assert.match(await home.text(),/Superior MI/);
- await checkEnabledBoundary((path,headers)=>request(path,15000,headers),{client:"client_01M8Q41EY46JE0E1ND3CW2JCVG",callback:origin+"/callback"});
+ await checkEnabledBoundary((path,headers)=>request(path,15000,headers),{client:"client_01M8Q41EY46JE0E1ND3CW2JCVG",callback:origin+"/callback"},{recovery:true});
+ console.log("PASS live fixed callback recovery and non-reflection");
 }
 console.log("PASS live Hub "+mode+" unauthenticated boundary. Real login and account isolation are separate gates.");
