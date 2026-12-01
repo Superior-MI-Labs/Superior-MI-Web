@@ -647,3 +647,8 @@ h1 {
     grid-template-columns: 70px minmax(0, 1fr) auto;
   }
 }
+
+/* Public project links are destinations, not connection or grant controls. */
+.project-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.project-links .primary-link { margin-top: 0; }
+.project-links a:hover, .project-links a:focus-visible { border-color: var(--accent); color: var(--accent); }

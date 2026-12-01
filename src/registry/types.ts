@@ -61,6 +61,8 @@ export interface SiteNodeDefinition {
   readonly type: SiteNodeType;
   readonly status: SiteNodeStatus;
   readonly visibility: SiteNodeVisibility;
+  /** Public Superior MI repository slug; its documented project site uses the same slug. */
+  readonly projectRepository?: string;
   readonly relationships?: readonly SiteRelationship[];
   readonly layout?: SiteLayoutHint;
 }

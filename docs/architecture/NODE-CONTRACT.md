@@ -20,6 +20,7 @@ SiteNode {
   status
   visibility
 
+  projectRepository? (public project only)
   relationships
   layout
 }
@@ -78,7 +79,7 @@ Initial allowed values:
 - developer;
 - utility.
 
-PageRendererRegistry selects the renderer from type.
+The shared page shell presents the node type. Normal content remains registry-derived; introduce specialized renderers only when a concrete requirement exists.
 
 ### status
 
@@ -102,6 +103,10 @@ Initial allowed values:
 - private.
 
 Visibility projection occurs server-side before unauthorized clients receive node data.
+
+## Public project destinations
+
+Optional `projectRepository` is one validated repository slug in the Superior-MI-Labs organization, for a public node only. Add it only after checking the repository is public and its owner documents the matching GitHub Pages project site. The shared page shell derives its project website and source links from that slug; no arbitrary destination URLs, private grants or application catalogs are stored here. The application owner remains authoritative for release status and content. A destination link is not proof of availability or a connection.
 
 ## Relationships
 
@@ -191,6 +196,6 @@ with one registry entry must automatically produce:
 - search entry;
 - navigation projection where policy includes it;
 - icon lookup;
-- page renderer selection.
+- shared page presentation.
 
 Optional content and SVG artwork may improve the page but must not be required for structural correctness.

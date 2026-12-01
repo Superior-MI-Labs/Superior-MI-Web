@@ -11,11 +11,24 @@ describe("projectRegistryToGraph", () => {
   it("projects only public nodes by default", () => {
     const graph = projectRegistryToGraph(siteRegistry);
 
-    expect(graph.nodes).toHaveLength(30);
+    expect(graph.nodes.map((node) => node.id).sort()).toEqual(
+      siteRegistry.nodes.filter((node) => node.visibility === "public").map((node) => node.id).sort(),
+    );
     expect(graph.nodes.some((node) => node.id === "hub.workspace")).toBe(false);
     expect(graph.nodes.some((node) => node.id === "hub.app-library")).toBe(
       false,
     );
+  });
+
+  it("projects each documented public application and its canonical hierarchy edge", () => {
+    const parent = "ecosystem.technologies.applications";
+    const graph = projectRegistryToGraph(siteRegistry);
+    const projects = siteRegistry.getChildren(parent);
+    expect(projects.map((node) => node.slug).sort()).toEqual(["atlas", "browser-extension", "chatgpt-integration", "nexus", "studio", "tabletop", "worlds"]);
+    for (const project of projects) {
+      expect(graph.nodes).toContainEqual(expect.objectContaining({ id: project.id, route: siteRegistry.getRoute(project.id) }));
+      expect(graph.edges).toContainEqual(expect.objectContaining({ source: parent, target: project.id, kind: "hierarchy" }));
+    }
   });
 
   it("projects canonical hierarchy edges", () => {
