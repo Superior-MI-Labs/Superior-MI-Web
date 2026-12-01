@@ -8,9 +8,13 @@ Public showcase: static Next.js export on GitHub Pages, SiteRegistry owns public
 
 ## Wave 4 and 5
 
-Wave 4 route activation merged previously; public Pages hosting established. Wave 5 candidate consolidates the existing PR #8 page-shell work onto current main. The shared shell owns registry-derived breadcrumbs, hero, related links and status. StandardPageContent owns child cards. There is no separate renderer registry or identical page-type wrapper until an actual specialized renderer requires one. No new sitemap, routes or page authority.
+Wave 4 route activation merged previously; public Pages hosting established. Wave 5 merged in PR #18 and consolidates the existing PR #8 page-shell work onto current main. The shared shell owns registry-derived breadcrumbs, hero, related links and status. StandardPageContent owns child cards. There is no separate renderer registry or identical page-type wrapper until an actual specialized renderer requires one. No new sitemap, routes or page authority.
 
-The candidate also updates the root Next.js pin to the version already qualified in the Hub and adds production dependency audit to Web CI. Qualification and actual Pages publication must be independently verified.
+PR #18 also updates the root Next.js pin to the version already qualified in the Hub and adds production dependency audit to Web CI. Qualification and actual Pages publication must be independently verified.
+
+## Public application directory (current batch)
+
+Seven existing public projects are represented as normal child nodes of Applications. Project repository visibility and owner-documented Pages links were checked before authoring. The existing route, graph, search, breadcrumb and shared page shell derive from SiteRegistry. No duplicate app catalog, live availability claim, account grant or staging Hub link. Build and actual Pages publication remain independent checks.
 
 ## Account Hub
 
