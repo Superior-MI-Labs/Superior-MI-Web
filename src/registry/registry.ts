@@ -35,6 +35,9 @@ export function createSiteRegistry(
     if (!node.id.trim()) {
       throw new Error("Site node id must not be empty.");
     }
+    if (node.projectRepository !== undefined && (node.visibility !== "public" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(node.projectRepository))) {
+      throw new Error(`Invalid public project repository for ${node.id}.`);
+    }
     if (byId.has(node.id)) {
       throw new Error(`Duplicate site node id: ${node.id}`);
     }
