@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {accountProfile} from "../account-profile.mjs";
+const env={WORKOS_ISSUER:"https://api.workos.com/user_management/client_environment",WORKOS_CLIENT_ID:"client_hub"};
+function fixture(id,email,firstName,lastName){
+ const claims={iss:env.WORKOS_ISSUER,client_id:env.WORKOS_CLIENT_ID,sub:id};
+ return {user:{id,email,firstName,lastName,metadata:{private:"fixture"}},accessToken:"fixture."+Buffer.from(JSON.stringify(claims)).toString("base64url")+".fixture",refreshToken:"private-fixture"};
+}
+test("account projection uses only verified current subject and display fields",()=>{
+ const a=fixture("user_a","a@example.test","A","Person");
+ const b=fixture("user_b","b@example.test","B",null);
+ assert.deepEqual(accountProfile(a,env),{email:"a@example.test",name:"A Person"});
+ assert.deepEqual(accountProfile(b,env),{email:"b@example.test",name:"B"});
+ assert.deepEqual(accountProfile(a,env),{email:"a@example.test",name:"A Person"});
+ assert.throws(()=>accountProfile({...a,user:b.user},env));
+ assert.throws(()=>accountProfile({...a,impersonator:{}},env));
+ assert.deepEqual(accountProfile(fixture("user_c",null,null,null),env),{email:"Not provided",name:"Not provided"});
+});
