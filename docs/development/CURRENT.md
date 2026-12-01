@@ -1,101 +1,21 @@
-# Superior MI Web Current Development State
+# Superior MI Web — current development checkpoint
 
-Captured: 2026-10-01
+Updated: 2026-11-30 (operator local date).
 
-Program: Superior MI Web R0
+## Current authorities
 
-Current wave: Wave 4, unified activation and route-driven focus.
+Public showcase: static Next.js export on GitHub Pages, SiteRegistry owns public routes/content/graph relationships, URL owns active page identity. React Flow does not own navigation. The independent server-hosted Hub uses WorkOS for identity and is not part of the public static export.
 
-Branch:
+## Wave 4 and 5
 
-~~~text
-feature/node-activation-r0
-~~~
+Wave 4 route activation merged previously; public Pages hosting established. Wave 5 candidate consolidates the existing PR #8 page-shell work onto current main. The shared shell owns registry-derived breadcrumbs, hero, related links and status. StandardPageContent owns child cards. There is no separate renderer registry or identical page-type wrapper until an actual specialized renderer requires one. No new sitemap, routes or page authority.
 
-## Closed gates
+The candidate also updates the root Next.js pin to the version already qualified in the Hub and adds production dependency audit to Web CI. Qualification and actual Pages publication must be independently verified.
 
-Wave 0 is merged.
+## Account Hub
 
-Wave 1 is merged and qualified.
-
-Wave 2 is merged and qualified.
-
-Wave 3 is merged and qualified by GitHub Actions:
-
-- registry, graph projection, and ELK layout tests: PASS;
-- TypeScript: PASS;
-- production Next.js build: PASS.
-
-## Current objective
-
-Make direct URLs, normal navigation, graph nodes, search, breadcrumbs, page cards, and related-node links converge on one canonical route contract without adding a duplicate client navigation store.
-
-## Wave 4 authority
-
-~~~text
-SiteRegistry
-    |
-    +--> canonical route
-             |
-             +--> ordinary Link
-             +--> imperative router.push
-                         |
-                         v
-                    browser URL
-                         |
-                         v
-                   route resolution
-                         |
-                         v
-                  active node identity
-                         |
-                         v
-                    graph focus
-~~~
-
-The URL owns active page identity.
-
-React Flow does not.
-
-## Implemented in Wave 4 branch
-
-- keyboard-accessible graph-node activation;
-- one imperative route hook for graph and search surfaces;
-- canonical direct-route round-trip test for all public graph nodes;
-- route-driven graph focus neighborhood;
-- active parent/children/relationship context;
-- visual recession of non-context graph elements;
-- animated viewport fitting without re-layout;
-- reduced-motion-aware viewport focus;
-- public-only graph search;
-- Ctrl/Cmd+K network search shortcut;
-- registry-derived breadcrumbs;
-- existing page cards and related links remain canonical registry links;
-- deterministic layout remains unchanged while focus moves.
-
-## Wave 4 exit checklist
-
-- [x] URL established as active-node authority
-- [x] graph nodes activate canonical routes
-- [x] graph nodes are keyboard accessible
-- [x] direct route round-trip test implemented
-- [x] route-driven focus neighborhood implemented
-- [x] graph does not re-layout on focus
-- [x] network search derives from authorized graph projection
-- [x] search uses the same imperative route activation hook
-- [x] breadcrumbs derive from SiteRegistry
-- [x] reduced-motion focus behavior implemented
-- [ ] GitHub CI passes
-- [ ] Wave 4 merged to main
+Hosted Hub staging at https://superior-mi-hub.onrender.com/ has verified Google authentication, independent account display and targeted session revocation/re-login. See Web #10, hub/README.md and hub/docs/live-account-qualification.md. Cross-client identity mapping and installation possession remain independent security gates; do not expose public onboarding or remote permissions yet. The Hub owns account presentation, not app data or local grants.
 
 ## Next gate
 
-Wave 5, page rendering system and showcase content structure.
-
-Do not create one handcrafted component per page. Add reusable page types and content contracts first.
-
-## R0 endpoint
-
-A fresh local clone launches an interactive graph-based Superior MI site and passes the extension test.
-
-Deployment to a public domain is outside the R0 local-showcase gate.
+Finish public showcase release qualification, then prepare useful account/connection visibility from the existing verified provider and gateway authorities once their read contracts exist. Keep public content registry-derived. Coordinate with the OpenAI Plugin and Browser Extension agents through https://github.com/Superior-MI-Labs/.github/issues/2. No speculative storage, universal renderer registry or central application state.
