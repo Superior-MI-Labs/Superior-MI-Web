@@ -15,3 +15,5 @@ Use Node 24 and the locked dependency graph. Render free staging service, auto-d
 CI runs `npm ci`, dependency audit, config/bootstrap tests, production build, and a runtime smoke test with dummy identity configuration. The enabled-mode smoke verifies exact provider/callback parameters, S256, fresh sealed state, host-only secure verifier cookies, internal-header rejection, account denial and missing/mismatched callback state. The same checks run against the HTTPS deployment when enabled; no credentials or real authorization codes are required. The smoke does not prove valid WorkOS login. The Web CI/Pages workflow independently checks the static showcase.
 
 No device or MCP permissions, cloud uploads, or account data persistence are introduced. Coordinate Web #10, OpenAI-Plugin #2 and Browser Extension according to ADR 001.
+
+See [live account qualification](docs/live-account-qualification.md) for the actual browser isolation, logout and revocation acceptance gates. Account display is a narrow projection of the verified current session; no separate profile storage or connection grants.

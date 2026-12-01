@@ -1,14 +1,17 @@
-import {assertHubSessionBinding} from "../../session-binding.mjs";
+import {accountProfile} from "../../account-profile.mjs";
 import {withAuth,signOut} from "@workos-inc/authkit-nextjs";
 import {redirect} from "next/navigation";
 import {hubConfig} from "../../config.mjs";
 export const dynamic="force-dynamic";
+function SignOut(){return <form action={async()=>{"use server";const {origin}=hubConfig();await signOut({returnTo:origin+"/"});}}><button type="submit">Sign out</button></form>}
 export default async function Account(){
  hubConfig();
  const session=await withAuth();
- const {user,impersonator}=session;
- if(!user)redirect("/sign-in");
- try{assertHubSessionBinding(session)}catch{return <><h1>Access unavailable</h1><p>Sign in again with the Superior MI Hub application.</p></>}
- if(impersonator)return <><h1>Access unavailable</h1><p>Impersonated sessions are not supported.</p></>;
- return <><h1>Your account</h1><section className="panel"><dl><dt>Email</dt><dd>{user.email}</dd><dt>Name</dt><dd>{[user.firstName,user.lastName].filter(Boolean).join(" ")||"Not provided"}</dd></dl><form action={async()=>{"use server";const {origin}=hubConfig();await signOut({returnTo:origin+"/"});}}><button type="submit">Sign out</button></form></section><p>Device pairing and application permissions are not enabled in this trial.</p></>;
+ if(!session.user)redirect("/sign-in");
+ let profile;
+ try{profile=accountProfile(session)}catch{return <><h1>Access unavailable</h1><p>Sign out and authenticate again with Superior MI Hub.</p><SignOut/></>}
+ return <><h1>Your account</h1><p>Manage your Superior MI identity. This staging account does not grant access to applications or devices.</p>
+ <section className="panel" aria-labelledby="profile-title"><h2 id="profile-title">Profile</h2><dl><dt>Email</dt><dd>{profile.email}</dd><dt>Name</dt><dd>{profile.name}</dd></dl></section>
+ <section className="panel" aria-labelledby="session-title"><h2 id="session-title">Session</h2><p>Signed in through WorkOS. Sign out to end this browser session.</p><SignOut/></section>
+ <section className="panel" aria-labelledby="connections-title"><h2 id="connections-title">Connected applications and devices</h2><p>Connection management is not enabled in this staging release. No application or local device permissions are granted by this login.</p><a href="https://superior-mi-labs.github.io/Superior-MI-Web/">Explore Superior MI applications</a></section></>;
 }
