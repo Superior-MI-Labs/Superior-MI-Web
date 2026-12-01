@@ -12,9 +12,9 @@ Wave 4 route activation merged previously; public Pages hosting established. Wav
 
 PR #18 also updates the root Next.js pin to the version already qualified in the Hub and adds production dependency audit to Web CI. Qualification and actual Pages publication must be independently verified.
 
-## Public application directory (current batch)
+## Public application directory (merged #22)
 
-Seven existing public projects are represented as normal child nodes of Applications. Project repository visibility and owner-documented Pages links were checked before authoring. The existing route, graph, search, breadcrumb and shared page shell derive from SiteRegistry. No duplicate app catalog, live availability claim, account grant or staging Hub link. Build and actual Pages publication remain independent checks.
+Seven existing public projects are represented as normal child nodes of Applications. Project repository visibility and owner-documented Pages links were checked before authoring. The existing route, graph, search, breadcrumb and shared page shell derive from SiteRegistry. No duplicate app catalog, live availability claim, account grant or staging Hub link. PR #22 passed build qualification and merged at 2af7834. Actual Pages publication remains unverified. The existing Web CI and Pages workflow now records its exact artifact revision in release-commit.txt and checks the published revision and all seven project routes after deployment. This provides release evidence, not a second deployment system; a failed public check does not roll back Pages. The marker identifies the served artifact, not a user, session or account.
 
 ## Account Hub
 
