@@ -73,12 +73,19 @@ export interface SiteBreadcrumb {
   readonly route: string;
 }
 
+export interface PublicSiteConnection {
+  readonly node: SiteNodeDefinition;
+  readonly type: SiteRelationshipType;
+  readonly direction: "incoming" | "outgoing";
+}
+
 export interface SiteRegistry {
   readonly rootId: string;
   readonly nodes: readonly SiteNodeDefinition[];
   getNode(id: string): SiteNodeDefinition | undefined;
   requireNode(id: string): SiteNodeDefinition;
   getChildren(id: string): readonly SiteNodeDefinition[];
+  getPublicConnections(id: string): readonly PublicSiteConnection[];
   getAncestors(id: string): readonly SiteNodeDefinition[];
   getBreadcrumbs(id: string): readonly SiteBreadcrumb[];
   getRoute(id: string): string;
