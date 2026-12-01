@@ -1,77 +1,45 @@
 # Superior MI Web
 
-Public development repository for the Superior MI public website, interactive ecosystem explorer, future web applications, and future authenticated Hub.
+The public website, interactive ecosystem explorer and separately hosted staging account Hub for Superior MI.
 
-## Current program
+- [Public interactive showcase](https://superior-mi-labs.github.io/Superior-MI-Web/)
+- [Current development checkpoint](docs/development/CURRENT.md)
+- [Staging Hub runtime and qualification](hub/README.md)
+- [Cross-project coordination](https://github.com/Superior-MI-Labs/.github/issues/2)
 
-**Superior MI Web R0**
+## Architecture
 
-Current stage: **Wave 0, architecture freeze**
+The SiteRegistry is the single source of public structure: routes, navigation, breadcrumbs, search, graph projection and page resolution. ELK supplies deterministic graph layout; React Flow renders it. The browser URL owns active page identity. Shared page composition uses registry-derived content, not a parallel navigation or renderer authority.
 
-The R0 endpoint is a locally runnable showcase where the Superior MI ecosystem can be explored as a deterministic interactive node graph while retaining normal web routing, direct links, browser history, accessible navigation, and reusable page rendering.
+The separately hosted Hub uses WorkOS for authenticated sessions. The Hub is not an application data store, a gateway or a device-permission authority. The public static website remains anonymous; broader account onboarding and device permissions are not released.
 
-## Core architecture
+## Local quick start
 
-~~~text
-SiteRegistry
-    |
-    +--> routes
-    +--> navigation
-    +--> breadcrumbs
-    +--> search
-    +--> graph projection
-    +--> page resolution
+Use Node.js 24 (the CI version), npm and Git.
+
+~~~bash
+git clone https://github.com/Superior-MI-Labs/Superior-MI-Web.git
+cd Superior-MI-Web
+npm install
+npm run dev
 ~~~
 
-The graph is a visual projection of site structure. It is not a second source of truth.
+Open http://localhost:3000. The showcase supports direct routes, normal browser history, registry-derived breadcrumbs, graph pan/zoom, keyboard-accessible nodes, route-driven graph focus and public-node search (Ctrl/Cmd+K). Status labels distinguish planned areas from implemented features.
 
-## R0 target stack
+To qualify the public showcase locally:
 
-- Next.js App Router
-- React
-- TypeScript
-- React Flow
-- ELK
+~~~bash
+npm audit --omit=dev --audit-level=high
+npm run verify
+GITHUB_PAGES=true npm run build
+~~~
 
-Dependencies are introduced only when their wave requires them.
+The Pages build applies the repository base path and exports public routes into `out/`. The existing Web CI and Pages workflow checks pull requests and publishes successful main builds. Do not deploy the Hub to GitHub Pages. For its separate locked runtime, hosting and session requirements, follow [hub/README.md](hub/README.md).
 
 ## Development
 
-Read in this order:
-
-1. AGENTS.md
-2. ARCHITECTURE.md
-3. INVARIANTS.md
-4. docs/development/CURRENT.md
-5. docs/development/WAVES.md
-6. docs/architecture/SITE-MAP.md
-7. docs/architecture/NODE-CONTRACT.md
+Read AGENTS.md, ARCHITECTURE.md, INVARIANTS.md, docs/development/CURRENT.md, docs/development/WAVES.md, docs/architecture/SITE-MAP.md, docs/architecture/NODE-CONTRACT.md and docs/decisions/. Current live and release status belongs in the current checkpoint and qualification evidence, not inferred from the graph's planned nodes.
 
 ## Design goal
 
-Superior MI should feel like a place to explore rather than a brochure site.
-
-That visual ambition sits on a deliberately simple architecture: one structural authority, derived projections, real routes, reusable renderers, deterministic layout, and explicit boundaries with the systems the site presents.
-
-## Current maturity
-
-This repository is private and pre-R0.
-
-Do not interpret documented future areas such as the Hub, Manufacturing, cloud AIR access, API accounts, or other planned services as production capabilities until their owning systems establish that state.
-
-
-## Public GitHub Pages showcase
-
-The public, static showcase is published at:
-
-https://superior-mi-labs.github.io/Superior-MI-Web/
-
-The existing `.github/workflows/ci.yml` is the single verification and deployment workflow.
-Pull requests run tests, typechecks and a Pages static-export build. Successful pushes
-to `main` also upload and deploy the generated `out/` site.
-
-For a local dev server, use `npm install && npm run dev` (site at `/`).
-To reproduce the Pages build locally, use `GITHUB_PAGES=true npm run build`.
-The Pages build applies the repository base path and emits static routes for public
-registry entries. GitHub Pages cannot host the planned authenticated Hub, dynamic
-API routes, or other server-backed capabilities; those require a separate service.
+Superior MI should feel like a place to explore rather than a brochure site. Retain real routes, derived projections, accessible navigation, purposeful shared presentation and explicit boundaries with the owning applications. Do not interpret future services as available before their owners establish that state.
