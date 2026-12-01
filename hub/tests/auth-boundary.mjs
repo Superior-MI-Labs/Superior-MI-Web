@@ -34,14 +34,18 @@ async function initiation(request,path,{client,callback},headers={}){
  assert.ok(!hasLiveSession(r),"initiation minted authenticated session");
  return {state,challenge:u.searchParams.get("code_challenge"),cookie:verifier.split(";")[0]};
 }
-async function badCallback(request,query,headers={}){
+async function badCallback(request,query,headers={},recoveryOrigin){
  const r=await request("/callback?"+new URLSearchParams(query),headers);
  checkHeaders(r);
  assert.ok(r.status>=400&&r.status<600||redirects.has(r.status),"invalid callback returned success");
  if(redirects.has(r.status))assert.ok(new URL(r.headers.get("location"),"https://hub.example.test").pathname!=="/account","invalid callback redirected to account");
  assert.ok(!hasLiveSession(r),"invalid callback minted session");
+ if(recoveryOrigin){assert.equal(r.status,303,"invalid callback must recover with fixed redirect");assert.equal(r.headers.get("location"),recoveryOrigin+"/sign-in-error");}
+ const body=await r.text();
+ assert.ok(!body.includes("invalid-fixture")&&!body.includes("accessToken")&&!body.includes("refreshToken"),"invalid callback exposed input or token details");
 }
-export async function checkEnabledBoundary(request,expected){
+export async function checkEnabledBoundary(request,expected,{recovery=false}={}){
+ const recoveryOrigin=recovery?new URL(expected.callback).origin:undefined;
  await denied(request);
  await denied(request,{cookie:"wos-session=invalid-fixture-cookie"});
  await denied(request,{"x-workos-session":"forged-session","x-workos-middleware":"true","x-url":"https://evil.example/account"});
@@ -53,9 +57,11 @@ export async function checkEnabledBoundary(request,expected){
  checkHeaders(forged);
  assert.equal(forged.status,400,"untrusted internal headers must be rejected");
  assert.ok(!forged.headers.has("location")&&!hasLiveSession(forged),"forged header request produced auth redirect or session");
- await badCallback(request,{code:"invalid-fixture",state:a.state}); // absent cookie
- await badCallback(request,{code:"invalid-fixture",state:b.state},{cookie:a.cookie}); // mismatched state
- await badCallback(request,{code:"invalid-fixture"},{cookie:a.cookie}); // absent state
- await badCallback(request,{code:"invalid-fixture",state:"invalid-fixture-state"},{cookie:"wos-auth-verifier=invalid-fixture"});
+ await badCallback(request,{code:"invalid-fixture",state:a.state},{},recoveryOrigin); // absent cookie
+ await badCallback(request,{code:"invalid-fixture",state:b.state},{cookie:a.cookie},recoveryOrigin); // mismatched state
+ await badCallback(request,{code:"invalid-fixture"},{cookie:a.cookie},recoveryOrigin); // absent state
+ await badCallback(request,{code:"invalid-fixture",state:"invalid-fixture-state"},{cookie:"wos-auth-verifier=invalid-fixture"},recoveryOrigin);
+ if(recovery){const page=await request("/sign-in-error");assert.equal(page.status,200);checkHeaders(page);assert.ok(!hasLiveSession(page));assert.match(await page.text(),/Sign-in could not be completed/);}
+
  console.log("PASS account denial, header isolation, login/signup S256, fresh state, secure verifier cookies, and rejected callbacks");
 }

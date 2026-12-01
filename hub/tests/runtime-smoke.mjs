@@ -16,7 +16,7 @@ try{
  assert.ok(landing,"Hub did not start");
  assert.equal(landing.status,200);
  assert.match(await landing.text(),/Superior MI/);
- await checkEnabledBoundary((path,headers)=>request(path,{headers:{"x-forwarded-proto":"https",...headers}}),{client:process.env.WORKOS_CLIENT_ID,callback:process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI});
+ await checkEnabledBoundary((path,headers)=>request(path,{headers:{"x-forwarded-proto":"https",...headers}}),{client:process.env.WORKOS_CLIENT_ID,callback:process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI},{recovery:true});
 }finally{
  child.kill("SIGTERM");if(child.exitCode===null)await once(child,"exit");
 }
