@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'hub/tests/hosted-smoke.mjs'
+      - 'hub/tests/auth-boundary.mjs'
       - '.github/workflows/hub-live.yml'
   workflow_dispatch:
     inputs:
@@ -13,7 +14,7 @@ on:
         options:
           - bootstrap
           - enabled
-        default: bootstrap
+        default: enabled
 permissions:
   contents: read
 jobs:
@@ -21,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     env:
-      EXPECTED_MODE: ${{ inputs.mode || 'bootstrap' }}
+      EXPECTED_MODE: ${{ inputs.mode || 'enabled' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
