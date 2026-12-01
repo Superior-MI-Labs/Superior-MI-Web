@@ -1,0 +1,30 @@
+name: Hub live boundary
+on:
+  pull_request:
+    paths:
+      - 'hub/tests/hosted-smoke.mjs'
+      - '.github/workflows/hub-live.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Expected deployed staging mode
+        required: true
+        type: choice
+        options:
+          - bootstrap
+          - enabled
+        default: bootstrap
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      EXPECTED_MODE: ${{ inputs.mode || 'bootstrap' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node hub/tests/hosted-smoke.mjs "$EXPECTED_MODE"
