@@ -32,6 +32,12 @@ export function NodePageShell({ node, children }: NodePageShellProps) {
         <p className="eyebrow">{node.type}</p>
         <h1>{node.title}</h1>
         <p className="node-page__summary">{node.summary}</p>
+        {node.projectRepository ? (
+          <div className="project-links" aria-label="Project resources">
+            <a className="primary-link" href={`https://superior-mi-labs.github.io/${node.projectRepository}/`} rel="noreferrer">Project website</a>
+            <a className="primary-link" href={`https://github.com/Superior-MI-Labs/${node.projectRepository}`} rel="noreferrer">Source repository</a>
+          </div>
+        ) : null}
       </section>
 
       {children}
