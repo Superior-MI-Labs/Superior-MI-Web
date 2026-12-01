@@ -17,3 +17,7 @@ CI runs `npm ci`, dependency audit, config/bootstrap tests, production build, an
 No device or MCP permissions, cloud uploads, or account data persistence are introduced. Coordinate Web #10, OpenAI-Plugin #2 and Browser Extension according to ADR 001.
 
 See [live account qualification](docs/live-account-qualification.md) for the actual browser isolation, logout and revocation acceptance gates. Account display is a narrow projection of the verified current session; no separate profile storage or connection grants.
+
+## Public application library
+
+The public landing page and verified account dashboard share a server-rendered library projected directly from the repository's canonical SiteRegistry. The project destinations are public links, not authenticated app launches, account-linked state, or evidence of connectivity. The Hub build requires the repository checkout (including `src/registry`); changes to that shared source trigger Hub qualification. No copied registry or persistence is introduced.
