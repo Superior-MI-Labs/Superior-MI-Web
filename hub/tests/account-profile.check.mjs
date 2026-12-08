@@ -16,3 +16,11 @@ test("account projection uses only verified current subject and display fields",
  assert.throws(()=>accountProfile({...a,impersonator:{}},env));
  assert.deepEqual(accountProfile(fixture("user_c",null,null,null),env),{email:"Not provided",name:"Not provided"});
 });
+
+test("observer follows binding and cannot change account projection",()=>{
+ const a=fixture("user_a","a@example.test","A","Person"),seen=[];
+ assert.throws(()=>accountProfile({...a,user:{...a.user,id:"user_b"}},env,s=>seen.push(s)));
+ assert.deepEqual(seen,[]);
+ assert.deepEqual(accountProfile(a,env,s=>{seen.push(s);throw Error("unavailable")}),{email:"a@example.test",name:"A Person"});
+ assert.deepEqual(seen,["user_a"]);
+});
