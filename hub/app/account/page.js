@@ -1,15 +1,17 @@
+import {createHubQualification} from "../../qualification.mjs";
 import {accountProfile} from "../../account-profile.mjs";
 import {withAuth,signOut} from "@workos-inc/authkit-nextjs";
 import {redirect} from "next/navigation";
 import {hubConfig} from "../../config.mjs";
 export const dynamic="force-dynamic";
+const observeQualification=createHubQualification();
 function SignOut(){return <form action={async()=>{"use server";const {origin}=hubConfig();await signOut({returnTo:origin+"/"});}}><button type="submit">Sign out</button></form>}
 export default async function Account(){
  hubConfig();
  const session=await withAuth();
  if(!session.user)redirect("/sign-in");
  let profile;
- try{profile=accountProfile(session)}catch{return <><h1>Access unavailable</h1><p>Sign out and authenticate again with Superior MI Hub.</p><SignOut/></>}
+ try{profile=accountProfile(session,process.env,observeQualification)}catch{return <><h1>Access unavailable</h1><p>Sign out and authenticate again with Superior MI Hub.</p><SignOut/></>}
  return <><h1>Your account</h1><p>Manage your Superior MI identity. This staging account does not grant access to applications or devices.</p>
  <section className="panel" aria-labelledby="profile-title"><h2 id="profile-title">Profile</h2><dl><dt>Email</dt><dd>{profile.email}</dd><dt>Name</dt><dd>{profile.name}</dd></dl></section>
  <section className="panel" aria-labelledby="session-title"><h2 id="session-title">Session</h2><p>Signed in through WorkOS. Sign out to end this browser session.</p><SignOut/></section>
