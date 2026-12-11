@@ -10,7 +10,12 @@ export async function checkPublicLibrary(request,{requireDedicated=false}={}){
  const html=await home.text();
  assert.match(html,/Superior MI/);
  const dedicated=html.includes('href="/applications"');
- if(requireDedicated)assert.ok(dedicated,"Hub home must link to canonical applications route");
+ if(requireDedicated){
+  assert.ok(dedicated,"Hub home must link to canonical applications route");
+  assert.ok(html.includes('href="#main-content"')&&html.includes('id="main-content"'),"missing keyboard skip target");
+  for(const route of ["/sign-in","/sign-up","/account"])assert.ok(html.includes('href="'+route+'"'),"missing entry route "+route);
+  assert.ok(!html.includes('id="profile"')&&!html.includes('id="security"'),"public home rendered private account sections");
+ }
  let library=html;
  if(dedicated){
   assert.match(html,/Hub navigation/);
