@@ -14,7 +14,7 @@ export async function checkPublicLibrary(request,{requireDedicated=false}={}){
   assert.ok(dedicated,"Hub home must link to canonical applications route");
   assert.ok(html.includes('href="#main-content"')&&html.includes('id="main-content"'),"missing keyboard skip target");
   for(const route of ["/sign-in","/sign-up","/account","/account-help"])assert.ok(html.includes('href="'+route+'"'),"missing entry route "+route);
-  assert.ok(!html.includes('id="profile"')&&!html.includes('id="security"'),"public home rendered private account sections");
+  assert.ok(!html.includes('id="profile"')&&!html.includes('id="security"')&&!html.includes("Check profile service"),"public home rendered private account sections");
  }
  if(requireDedicated){
   const help=await request("/account-help");
