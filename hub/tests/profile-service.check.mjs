@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {checkProfileService,profileServiceCheckEnabled,profileEditingEnabled,profileEditBinding,validateProfileNames,updateProfileNames,authenticationCheckBinding,checkAuthenticationMethods} from "../profile-service.mjs";
+import {checkProfileService,profileServiceCheckEnabled,profileEditingEnabled,profileEditBinding,validateProfileNames,updateProfileNames,authenticationCheckBinding,checkAuthenticationMethods,recentAuthenticationStatus,prepareFreshSignIn} from "../profile-service.mjs";
 const env={SMI_HUB_AUTH:"enabled",RENDER_EXTERNAL_URL:"https://superior-mi-hub.onrender.com",NEXT_PUBLIC_WORKOS_REDIRECT_URI:"https://superior-mi-hub.onrender.com/callback",WORKOS_ISSUER:"https://api.workos.com/user_management/client_environment",WORKOS_CLIENT_ID:"client_hub"};
 function session(id="user_a",overrides={}){
  const claims={iss:env.WORKOS_ISSUER,client_id:env.WORKOS_CLIENT_ID,sub:id,...overrides};
@@ -153,4 +153,34 @@ test("session evidence selects exact current session only and fails closed on am
  assert.deepEqual(await check({data:[{...currentRow,userlandUserId:undefined}]}),{status:"unavailable"});
  assert.deepEqual(await check({},403),{status:"provider_rejected"});
  assert.deepEqual(await check({data:"x".repeat(33000)}),{status:"unavailable"});
+});
+
+test("recent authentication accepts only finite bound SDK freshness evidence",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env),now=()=>1800000000123;
+ let calls=0;
+ const check=(time,isStale=false)=>async(options)=>{calls++;assert.deepEqual(options,{maxAge:300});return {authenticatedAt:time,isStale};};
+ const fresh=new Date(1800000000000);
+ assert.equal(await recentAuthenticationStatus(a,binding,check(fresh),env,now),"recent");
+ assert.equal(await recentAuthenticationStatus(a,binding,check(new Date(1799999700000)),env,now),"recent");
+ assert.equal(await recentAuthenticationStatus(a,binding,check(new Date(1799999699000)),env,now),"stale");
+ assert.equal(await recentAuthenticationStatus(a,binding,check(fresh,true),env,now),"stale");
+ for(const time of [null,undefined,"1800000000000",new Date(NaN),new Date(0),new Date(1800000001000),new Date(1800000000001)])assert.equal(await recentAuthenticationStatus(a,binding,check(time),env,now),"unknown");
+ const previous=calls;
+ assert.equal(await recentAuthenticationStatus(editSession("user_b"),binding,check(fresh),env,now),"stale_form");
+ assert.equal(await recentAuthenticationStatus({...a,impersonator:{}},binding,check(fresh),env,now),"session_rejected");
+ assert.equal(await recentAuthenticationStatus(a,binding,check(fresh),{...env,SMI_HUB_AUTH:"bootstrap"},now),"disabled");
+ assert.equal(calls,previous);
+ assert.equal(await recentAuthenticationStatus(a,binding,async()=>{throw Error("private");},env,now),"unavailable");
+});
+test("fresh sign-in uses only fixed hosted SDK initiation and exact max_age zero",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env);
+ const url="https://api.workos.com/user_management/authorize?"+new URLSearchParams({client_id:env.WORKOS_CLIENT_ID,redirect_uri:env.NEXT_PUBLIC_WORKOS_REDIRECT_URI,response_type:"code",provider:"authkit",screen_hint:"sign-in",max_age:"0",code_challenge_method:"S256",state:"fixture",code_challenge:"fixture"});
+ let calls=0;const start=async(options)=>{calls++;assert.deepEqual(options,{maxAge:0,returnTo:"/account",redirectUri:env.NEXT_PUBLIC_WORKOS_REDIRECT_URI});return url;};
+ assert.deepEqual(await prepareFreshSignIn(a,binding,start,env),{status:"redirect",url});
+ assert.deepEqual(await prepareFreshSignIn(editSession("user_b"),binding,start,env),{status:"stale_form"});
+ assert.deepEqual(await prepareFreshSignIn(editSession("user_a","other"),binding,start,env),{status:"stale_form"});
+ assert.deepEqual(await prepareFreshSignIn(a,binding,start,{...env,SMI_HUB_AUTH:"bootstrap"}),{status:"disabled"});
+ assert.equal(calls,1);
+ for(const bad of [url.replace("max_age=0","max_age=300"),url+"&max_age=0",url.replace("api.workos.com","evil.example"),url.replace("code_challenge_method=S256","code_challenge_method=plain"),url.replace("screen_hint=sign-in","screen_hint=sign-up")])assert.deepEqual(await prepareFreshSignIn(a,binding,async()=>bad,env),{status:"unavailable"});
+ assert.deepEqual(await prepareFreshSignIn(a,binding,async()=>{throw Error("private");},env),{status:"unavailable"});
 });
