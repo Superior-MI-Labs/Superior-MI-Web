@@ -4,6 +4,7 @@ import {createHash} from "node:crypto";
 import {assertHubSessionBinding} from "./session-binding.mjs";
 const origin="https://superior-mi-hub.onrender.com";
 const endpoint="https://api.workos.com/_widgets/UserProfile/me";
+const authenticationEndpoint="https://api.workos.com/_widgets/UserProfile/authentication-information";
 const maxBytes=32*1024;
 export function profileServiceCheckEnabled(env=process.env){
  return env.SMI_HUB_AUTH==="enabled"&&env.RENDER_EXTERNAL_URL===origin&&env.NEXT_PUBLIC_WORKOS_REDIRECT_URI===origin+"/callback";
@@ -20,17 +21,23 @@ async function readProfile(response){
   return JSON.parse(text);
  }finally{void reader.cancel().catch(()=>{});}
 }
-// Shared fixed provider transport. No caller-supplied target or method.
-async function requestProfile(session,request,names){
+// Private transport for the two fixed provider-owned self-service endpoints.
+// No HTTP caller supplies URL, operation, headers, account ID or token.
+async function requestSelf(session,request,target,names){
  const writing=names!==undefined;
  const headers={Authorization:"Bearer "+session.accessToken,Accept:"application/json"};
  if(writing)headers["Content-Type"]="application/json";
- const r=await request(endpoint,{method:writing?"POST":"GET",headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000),...(writing?{body:JSON.stringify(names)}:{})});
+ const r=await request(target,{method:writing?"POST":"GET",headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000),...(writing?{body:JSON.stringify(names)}:{})});
  if(r.status!==200){
   void r.body?.cancel().catch(()=>{});
   return {status:r.status===401||r.status===403?"provider_rejected":writing?"write_uncertain":"unavailable"};
  }
- const profile=await readProfile(r);
+ return {status:"matched",payload:await readProfile(r)};
+}
+async function requestProfile(session,request,names){
+ const result=await requestSelf(session,request,endpoint,names);
+ if(result.status!=="matched")return result;
+ const writing=names!==undefined,profile=result.payload;
  if(!profile||typeof profile.id!=="string"||!profile.id||typeof profile.email!=="string")return {status:writing?"write_uncertain":"unavailable"};
  if(profile.id!==session.user.id)return {status:writing?"write_uncertain":"subject_mismatch"};
  return {status:"matched",profile};
@@ -46,11 +53,18 @@ export function profileEditingEnabled(env=process.env){
 }
 // A non-authorizing form correlation value, not a credential. Binding remains
 // enforced by AuthKit and the provider on every call; no raw ID leaves server.
-export function profileEditBinding(session,env=process.env,includeNames=true){
- if(!profileEditingEnabled(env))return null;
+function sessionCorrelation(session,env,purpose,fields=[]){
+ if(!profileServiceCheckEnabled(env))return null;
  try{assertHubSessionBinding(session,env);}catch{return null;}
  if(typeof session.sessionId!=="string"||!session.sessionId||session.sessionId.length>256)return null;
- return createHash("sha256").update(JSON.stringify(["hub-profile-edit-v1",env.WORKOS_ISSUER,env.WORKOS_CLIENT_ID,session.user.id,session.sessionId,...(includeNames?[session.user.firstName??"",session.user.lastName??""]:[])])).digest("hex");
+ return createHash("sha256").update(JSON.stringify([purpose,env.WORKOS_ISSUER,env.WORKOS_CLIENT_ID,session.user.id,session.sessionId,...fields])).digest("hex");
+}
+export function profileEditBinding(session,env=process.env,includeNames=true){
+ if(!profileEditingEnabled(env))return null;
+ return sessionCorrelation(session,env,"hub-profile-edit-v1",includeNames?[session?.user?.firstName??"",session?.user?.lastName??""]:[]);
+}
+export function authenticationCheckBinding(session,env=process.env){
+ return sessionCorrelation(session,env,"hub-authentication-check-v1");
 }
 export function validateProfileNames(form){
  if(!(form instanceof FormData))return null;
@@ -92,4 +106,50 @@ export async function updateProfileNames(session,binding,form,env=process.env,re
   if(result.status!=="matched")return result.status;
   return matchesNames(result.profile,names)?"saved":"write_uncertain";
  }catch{return "write_uncertain";}
+}
+
+const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+const oauthKeys=Object.freeze({google:"GoogleOAuth",apple:"AppleOAuth",github:"GithubOAuth",microsoft:"MicrosoftOAuth"});
+function socialStatus(profiles,key){
+ if(profiles===null)return "not_reported";
+ if(!record(profiles))return "unknown";
+ if(!Object.hasOwn(profiles,key))return "not_reported";
+ const p=profiles[key];
+ return record(p)&&typeof p.id==="string"&&p.id.length>0?"linked":"unknown";
+}
+function factorStatus(methods,key,provider){
+ if(!record(methods)||!Object.hasOwn(methods,key))return "unknown";
+ const value=methods[key];
+ if(value===null)return "not_reported";
+ if(!record(value)||value.provider!==provider||typeof value.isSetUp!=="boolean")return "unknown";
+ // Passkey records can be incomplete. Never expose their IDs or counts.
+ if(key==="Passkey"&&(!Array.isArray(value.passKeys)||value.isSetUp!==Boolean(value.passKeys.length)||value.passKeys.some(p=>!record(p)||typeof p.id!=="string"||!p.id)))return "unknown";
+ return value.isSetUp?"configured":"not_configured";
+}
+// Only a finite allowlisted snapshot crosses the server/client boundary.
+// Missing fields are not negative evidence. Configured does not mean usable
+// after an email change, and a second factor is not a recovery credential.
+function projectAuthentication(profile,auth){
+ const social=Object.fromEntries(Object.entries(oauthKeys).map(([key,provider])=>[key,socialStatus(profile.oauthProfiles,provider)]));
+ const otherSocial=record(profile.oauthProfiles)&&Object.keys(profile.oauthProfiles).some(k=>!Object.values(oauthKeys).includes(k))?"unknown":profile.oauthProfiles===null||record(profile.oauthProfiles)?"not_reported":"unknown";
+ const methods=auth?.data?.verificationMethods;
+ return {social,otherSocial,password:factorStatus(methods,"Password","Password"),passkey:factorStatus(methods,"Passkey","Passkey"),mfa:factorStatus(methods,"Mfa","MFA")};
+}
+export async function checkAuthenticationMethods(session,binding,env=process.env,request=fetch){
+ if(!profileServiceCheckEnabled(env))return {status:"disabled"};
+ const expected=authenticationCheckBinding(session,env);
+ if(!expected)return {status:"session_rejected"};
+ if(binding!==expected)return {status:"stale_form"};
+ let profile;
+ try{profile=await requestProfile(session,request);}catch{return {status:"unavailable"};}
+ if(profile.status!=="matched")return {status:profile.status};
+ // The second endpoint is provider-defined self access without a subject
+ // field; send the same bound token as the successfully matched profile.
+ // No call if preflight failed, and no cross-user fallback or admin key.
+ let info;
+ try{info=await requestSelf(session,request,authenticationEndpoint);}catch{info={status:"unavailable"};}
+ const validInfo=info.status==="matched"&&record(info.payload?.data?.verificationMethods);
+ const snapshot=projectAuthentication(profile.profile,validInfo?info.payload:null);
+ const partial=!validInfo||Object.values(snapshot.social).includes("unknown")||[snapshot.otherSocial,snapshot.password,snapshot.passkey,snapshot.mfa].includes("unknown");
+ return {status:"matched",securityStatus:validInfo?(partial?"partial":"reported"):info.status==="provider_rejected"?"provider_rejected":"unavailable",snapshot};
 }
