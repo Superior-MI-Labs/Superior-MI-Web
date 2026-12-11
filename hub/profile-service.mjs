@@ -135,11 +135,11 @@ function factorStatus(methods,key,provider){
 // Only a finite allowlisted snapshot crosses the server/client boundary.
 // Missing fields are not negative evidence. Configured does not mean usable
 // after an email change, and a second factor is not a recovery credential.
-function projectAuthentication(profile,auth){
+function projectAuthentication(profile,auth,password){
  const social=Object.fromEntries(Object.entries(oauthKeys).map(([key,provider])=>[key,socialStatus(profile.oauthProfiles,provider)]));
  const otherSocial=record(profile.oauthProfiles)&&Object.keys(profile.oauthProfiles).some(k=>!Object.values(oauthKeys).includes(k))?"unknown":profile.oauthProfiles===null||record(profile.oauthProfiles)?"not_reported":"unknown";
  const methods=auth?.data?.verificationMethods;
- return {social,otherSocial,password:factorStatus(methods,"Password","Password"),passkey:factorStatus(methods,"Passkey","Passkey"),mfa:factorStatus(methods,"Mfa","MFA")};
+ return {social,otherSocial,password:password.status==="matched"?(password.passwordSet?"configured":"not_configured"):"unknown",passkey:factorStatus(methods,"Passkey","Passkey"),mfa:factorStatus(methods,"Mfa","MFA")};
 }
 // Provider session records can span applications. Select only the exact SDK
 // session ID, after validating every returned record's subject. Never infer
@@ -181,14 +181,16 @@ export async function checkAuthenticationMethods(session,binding,env=process.env
  // The second endpoint is provider-defined self access without a subject
  // field; send the same bound token as the successfully matched profile.
  // No call if preflight failed, and no cross-user fallback or admin key.
- const [info,currentSession]=await Promise.all([
+ const [info,currentSession,password]=await Promise.all([
   requestSelf(session,request,authenticationEndpoint).catch(()=>({status:"unavailable"})),
-  readCurrentSession(session,request)
+  readCurrentSession(session,request),
+  checkPasswordContract(session,binding,env,request)
  ]);
+ if(password.status==="subject_mismatch"||currentSession.status==="subject_mismatch")return {status:"subject_mismatch"};
  const validInfo=info.status==="matched"&&record(info.payload?.data?.verificationMethods);
- const snapshot=projectAuthentication(profile.profile,validInfo?info.payload:null);
+ const snapshot=projectAuthentication(profile.profile,validInfo?info.payload:null,password);
  const partial=!validInfo||Object.values(snapshot.social).includes("unknown")||[snapshot.otherSocial,snapshot.password,snapshot.passkey,snapshot.mfa].includes("unknown");
- return {status:"matched",securityStatus:validInfo?(partial?"partial":"reported"):info.status==="provider_rejected"?"provider_rejected":"unavailable",snapshot,currentSession};
+ return {status:"matched",securityStatus:validInfo?(partial?"partial":"reported"):info.status==="provider_rejected"?"provider_rejected":"unavailable",snapshot,currentSession,password};
 }
 
 // Recent authentication is not a new session authority. The SDK reads the
@@ -229,7 +231,8 @@ export async function prepareFreshSignIn(session,binding,getSignInUrl,env=proces
 }
 
 /**
- * Temporary staging qualification of the public Widgets GraphQL contract.
+ * Public Widgets GraphQL password configuration source, live-tested once.
+ * Kept separate internally for regression tests and future eligibility checks.
  * This POST carries a fixed read-only query, not a mutation. No generic query
  * forwarding, credentials, target subject, or response payload reaches UI.
  */
