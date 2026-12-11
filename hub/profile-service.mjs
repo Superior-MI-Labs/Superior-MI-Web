@@ -363,7 +363,9 @@ export async function completePasswordPilot(session,binding,challengeCookie,form
  if(typeof token!=="string"||!/^[\x21-\x7e]{1,8192}$/.test(token)||!Number.isFinite(expiresAt)||expiresAt<=current||expiresAt-current>605_000)return "verification_uncertain";
  // Never persist/return the elevated bearer. Recheck admission after the
  // network hop, then use it immediately for the password-only operation.
- if(passwordPilotBinding(session,env,current)!==binding||!readChallenge(challengeCookie,binding,env,current)||await recentAuthenticationStatus(session,authenticationCheckBinding(session,env),checkRecentAuth,env,now)!=="recent"||expiresAt<=now())return "reauthenticate";
+ if(passwordPilotBinding(session,env,current)!==binding||!readChallenge(challengeCookie,binding,env,current)||await recentAuthenticationStatus(session,authenticationCheckBinding(session,env),checkRecentAuth,env,now)!=="recent")return "reauthenticate";
+ const admittedAt=now();
+ if(passwordPilotBinding(session,env,admittedAt)!==binding||!readChallenge(challengeCookie,binding,env,admittedAt)||expiresAt<=admittedAt)return "reauthenticate";
  try{
   const created=await requestProviderJson(session,request,pilotRoot+"create-password",{body:{password:input.password},writing:true,expectedStatus:201,elevatedToken:token});
   if(created.status!=="matched")return created.status==="provider_rejected"?"write_rejected":"write_uncertain";

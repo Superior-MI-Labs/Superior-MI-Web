@@ -85,3 +85,13 @@ test("bad proof, rejection, unknown write and postflight uncertainty never auto-
  let reads=0;const result=await completePasswordPilot(a,binding,sent.challengeCookie,form(),fresh,env,async(url)=>url===graph?response(config(false),++reads===1?200:403):url===root+"verify"?response(proof):response({success:true},201),now);
  assert.equal(result,"created_check_needed");assert.equal(reads,2);
 });
+
+test("challenge or elevated proof expiry during the final freshness check prevents creation",async()=>{
+ const sent=await issue();
+ for(const elapsed of [300001,1001]){
+  let time=epoch,checks=0;const calls=[];
+  const check=async()=>{if(++checks===2)time+=elapsed;return {authenticatedAt:new Date(time-1000),isStale:false};};
+  const result=await completePasswordPilot(a,binding,sent.challengeCookie,form(),check,env,async(url)=>{calls.push(url);return url===graph?response(config()):response({...proof,expiresAt:new Date(epoch+(elapsed===1001?1000:300000)).toISOString()});},()=>time);
+  assert.equal(result,"reauthenticate");assert.deepEqual(calls,[graph,root+"verify"]);
+ }
+});
