@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {checkProfileService,profileServiceCheckEnabled,profileEditingEnabled,profileEditBinding,validateProfileNames,updateProfileNames,authenticationCheckBinding,checkAuthenticationMethods,recentAuthenticationStatus,prepareFreshSignIn} from "../profile-service.mjs";
+import {checkProfileService,profileServiceCheckEnabled,profileEditingEnabled,profileEditBinding,validateProfileNames,updateProfileNames,authenticationCheckBinding,checkAuthenticationMethods,recentAuthenticationStatus,prepareFreshSignIn,checkPasswordContract} from "../profile-service.mjs";
 const env={SMI_HUB_AUTH:"enabled",RENDER_EXTERNAL_URL:"https://superior-mi-hub.onrender.com",NEXT_PUBLIC_WORKOS_REDIRECT_URI:"https://superior-mi-hub.onrender.com/callback",WORKOS_ISSUER:"https://api.workos.com/user_management/client_environment",WORKOS_CLIENT_ID:"client_hub"};
 function session(id="user_a",overrides={}){
  const claims={iss:env.WORKOS_ISSUER,client_id:env.WORKOS_CLIENT_ID,sub:id,...overrides};
@@ -183,4 +183,41 @@ test("fresh sign-in uses only fixed hosted SDK initiation and exact max_age zero
  assert.equal(calls,1);
  for(const bad of [url.replace("max_age=0","max_age=300"),url+"&max_age=0",url.replace("api.workos.com","evil.example"),url.replace("code_challenge_method=S256","code_challenge_method=plain"),url.replace("screen_hint=sign-in","screen_hint=sign-up")])assert.deepEqual(await prepareFreshSignIn(a,binding,async()=>bad,env),{status:"unavailable"});
  assert.deepEqual(await prepareFreshSignIn(a,binding,async()=>{throw Error("private");},env),{status:"unavailable"});
+});
+
+test("public password contract uses one fixed self query and finite results",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env);
+ let calls=0;
+ const request=async(url,opts)=>{
+  calls++;
+  assert.equal(url,"https://api.workos.com/client/graphql");
+  assert.equal(opts.method,"POST");
+  assert.equal(opts.redirect,"error");
+  assert.equal(opts.cache,"no-store");
+  assert.equal(opts.headers.Authorization,"Bearer "+a.accessToken);
+  assert.equal(opts.headers["Content-Type"],"application/json");
+  assert.deepEqual(JSON.parse(opts.body),{query:"query HubPasswordContract { me { id emailVerified passwordSet } authenticationSettings { passwordAuthEnabled } }",operationName:"HubPasswordContract"});
+  return response({data:{me:{id:"user_a",emailVerified:true,passwordSet:false,email:"private",password:"private"},authenticationSettings:{passwordAuthEnabled:true,extra:"private"}},extensions:{private:"private"}});
+ };
+ assert.deepEqual(await checkPasswordContract(a,binding,env,request),{status:"matched",emailVerified:true,passwordSet:false,passwordAuthEnabled:true});
+ assert.equal(calls,1);
+ assert.deepEqual(await checkPasswordContract(editSession("user_b"),binding,env,request),{status:"stale_form"});
+ assert.deepEqual(await checkPasswordContract(editSession("user_a","other"),binding,env,request),{status:"stale_form"});
+ assert.deepEqual(await checkPasswordContract({...a,impersonator:{}},binding,env,request),{status:"session_rejected"});
+ assert.deepEqual(await checkPasswordContract(a,binding,{...env,SMI_HUB_AUTH:"bootstrap"},request),{status:"disabled"});
+ assert.equal(calls,1);
+});
+test("password contract rejects partial errors, wrong subject, malformed booleans and provider denial",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env);
+ const good={data:{me:{id:"user_a",emailVerified:true,passwordSet:false},authenticationSettings:{passwordAuthEnabled:true}}};
+ const check=(body,status=200)=>checkPasswordContract(a,binding,env,async()=>response(body,status));
+ for(const errors of [[{message:"private provider detail"}],null,"invalid",{}])assert.deepEqual(await check({...good,errors}),{status:"query_rejected"});
+ assert.deepEqual(await check({data:{...good.data,me:{...good.data.me,id:"user_b"}}}),{status:"subject_mismatch"});
+ assert.deepEqual(await check({data:{...good.data,me:{...good.data.me,passwordSet:"false"}}}),{status:"partial"});
+ assert.deepEqual(await check({data:{me:good.data.me}}),{status:"partial"});
+ assert.deepEqual(await check({data:{me:null}}),{status:"unavailable"});
+ for(const status of [401,403])assert.deepEqual(await check({},status),{status:"provider_rejected"});
+ for(const status of [429,500,302])assert.deepEqual(await check({},status),{status:"unavailable"});
+ assert.deepEqual(await check({data:"x".repeat(33000)}),{status:"unavailable"});
+ assert.deepEqual(await checkPasswordContract(a,binding,env,async()=>{throw Error("secret");}),{status:"unavailable"});
 });
