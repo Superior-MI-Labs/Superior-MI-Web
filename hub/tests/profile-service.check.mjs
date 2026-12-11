@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {checkProfileService,profileServiceCheckEnabled} from "../profile-service.mjs";
+import {checkProfileService,profileServiceCheckEnabled,profileEditingEnabled,profileEditBinding,validateProfileNames,updateProfileNames} from "../profile-service.mjs";
 const env={SMI_HUB_AUTH:"enabled",RENDER_EXTERNAL_URL:"https://superior-mi-hub.onrender.com",NEXT_PUBLIC_WORKOS_REDIRECT_URI:"https://superior-mi-hub.onrender.com/callback",WORKOS_ISSUER:"https://api.workos.com/user_management/client_environment",WORKOS_CLIENT_ID:"client_hub"};
 function session(id="user_a",overrides={}){
  const claims={iss:env.WORKOS_ISSUER,client_id:env.WORKOS_CLIENT_ID,sub:id,...overrides};
@@ -40,4 +40,61 @@ test("provider rejection, bad shape, body limits and exceptions cannot succeed",
  assert.equal(await checkProfileService(session(),env,async()=>response({id:"user_a",email:"x".repeat(33000)})),"unavailable");
  assert.equal(await checkProfileService(session(),env,async()=>new Response("{}",{headers:{"content-length":"99999"}})),"unavailable");
  assert.equal(await checkProfileService(session(),env,async()=>{throw Error("sensitive diagnostic");}),"unavailable");
+});
+
+const editEnv={...env,SMI_HUB_PROFILE_EDITING:"enabled"};
+const editSession=(id="user_a",sid="session_a")=>({...session(id),user:{id,firstName:"Old",lastName:"Person"},sessionId:sid});
+function names(first="Alex",last="Person"){const form=new FormData();form.set("firstName",first);form.set("lastName",last);return form;}
+test("name editor disabled by default and rejects stale forms, invalid data and mismatched session before provider call",async()=>{
+ const a=editSession(),binding=profileEditBinding(a,editEnv);
+ assert.match(binding,/^[a-f0-9]{64}$/);assert.equal(profileEditingEnabled(env),false);assert.equal(profileEditBinding(a,env),null);
+ let calls=0;const fail=()=>{calls++;throw Error("unexpected")};
+ assert.equal(await updateProfileNames(a,binding,names(),env,fail),"disabled");
+ assert.equal(await updateProfileNames(editSession("user_b"),binding,names(),editEnv,fail),"stale_form");
+ assert.equal(await updateProfileNames(editSession("user_a","session_b"),binding,names(),editEnv,fail),"stale_form");
+ assert.equal(await updateProfileNames({...a,sessionId:undefined},binding,names(),editEnv,fail),"session_rejected");
+ assert.equal(await updateProfileNames(a,binding,names(" ",""),editEnv,fail),"invalid_names");
+ assert.equal(await updateProfileNames(a,binding,names("x".repeat(101)),editEnv,fail),"invalid_names");
+ assert.equal(await updateProfileNames(a,binding,names("A\nB"),editEnv,fail),"invalid_names");
+ const duplicate=names();duplicate.append("firstName","duplicate");assert.equal(validateProfileNames(duplicate),null);
+ assert.equal(calls,0);
+});
+test("provider preflight matches subject; update is strictly name-only; verified receipt needed",async()=>{
+ const a=editSession(),binding=profileEditBinding(a,editEnv),form=names(" Alex ","Person");form.set("email","forbidden@example.test");form.set("userId","user_b");
+ const calls=[];
+ const request=async(url,opts)=>{
+  calls.push(opts.method);assert.equal(url,"https://api.workos.com/_widgets/UserProfile/me");
+  assert.equal(opts.headers.Authorization,"Bearer "+a.accessToken);assert.equal(opts.redirect,"error");
+  if(opts.method==="GET")return response({id:"user_a",email:"a@example.test",firstName:"Old",lastName:"Person",oauthProfiles:null});
+  assert.deepEqual(JSON.parse(opts.body),{firstName:"Alex",lastName:"Person"});
+  return response({id:"user_a",email:"a@example.test",firstName:"Alex",lastName:"Person"});
+ };
+ assert.equal(await updateProfileNames(a,binding,form,editEnv,request),"saved");assert.deepEqual(calls,["GET","POST"]);
+ const wrong=async(_u,opts)=>{assert.equal(opts.method,"GET");return response({id:"user_b",email:"b@example.test"})};
+ assert.equal(await updateProfileNames(a,binding,form,editEnv,wrong),"subject_mismatch");
+ const noOp=async(_u,opts)=>{assert.equal(opts.method,"GET");return response({id:"user_a",email:"a@example.test",firstName:"Alex",lastName:"Person"})};
+ assert.equal(await updateProfileNames(a,binding,form,editEnv,noOp),"saved");
+ for(const bad of [()=>response({id:"user_b",email:"b@example.test",firstName:"Alex",lastName:"Person"}),()=>response({id:"user_a",email:"a@example.test",firstName:"Old",lastName:"Person"}),()=>response({},500),()=>{throw Error("lost response")} ]){
+  assert.equal(await updateProfileNames(a,binding,form,editEnv,async(_u,o)=>o.method==="GET"?response({id:"user_a",email:"a@example.test",firstName:"Old",lastName:"Person",oauthProfiles:null}):bad()),"write_uncertain");
+ }
+});
+
+test("linked social or unknown source and stale provider profile deny name write",async()=>{
+ const a=editSession(),binding=profileEditBinding(a,editEnv);
+ const before={id:"user_a",email:"a@example.test",firstName:"Old",lastName:"Person"};
+ for(const [profile,status] of [
+  [{...before,oauthProfiles:{GoogleOAuth:{id:"provider-fixture"}}},"provider_managed"],
+  [{...before,oauthProfiles:{FutureProvider:{id:"provider-fixture"}}},"provider_managed"],
+  [before,"identity_source_unknown"],
+  [{...before,oauthProfiles:[]},"identity_source_unknown"],
+  [{...before,oauthProfiles:null,firstName:"Newer"},"stale_profile"]
+ ]){
+  let count=0;
+  assert.equal(await updateProfileNames(a,binding,names(),editEnv,async(_u,o)=>{count++;assert.equal(o.method,"GET");return response(profile);}),status);
+  assert.equal(count,1);
+ }
+ const newer={...a,user:{...a.user,firstName:"Newer"}};
+ assert.notEqual(profileEditBinding(newer,editEnv),binding);
+ assert.equal(profileEditBinding(newer,editEnv,false),profileEditBinding(a,editEnv,false));
+ assert.equal(await updateProfileNames(newer,binding,names(),editEnv,()=>{throw Error("unexpected network");}),"stale_form");
 });
