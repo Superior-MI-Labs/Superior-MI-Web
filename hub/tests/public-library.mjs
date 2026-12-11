@@ -13,8 +13,19 @@ export async function checkPublicLibrary(request,{requireDedicated=false}={}){
  if(requireDedicated){
   assert.ok(dedicated,"Hub home must link to canonical applications route");
   assert.ok(html.includes('href="#main-content"')&&html.includes('id="main-content"'),"missing keyboard skip target");
-  for(const route of ["/sign-in","/sign-up","/account"])assert.ok(html.includes('href="'+route+'"'),"missing entry route "+route);
+  for(const route of ["/sign-in","/sign-up","/account","/account-help"])assert.ok(html.includes('href="'+route+'"'),"missing entry route "+route);
   assert.ok(!html.includes('id="profile"')&&!html.includes('id="security"'),"public home rendered private account sections");
+ }
+ if(requireDedicated){
+  const help=await request("/account-help");
+  assert.equal(help.status,200);
+  assert.match(help.headers.get("cache-control")??"",/no-store/i);
+  assert.equal(help.headers.get("referrer-policy"),"no-referrer");
+  assert.ok(!help.headers.getSetCookie().some(cookie=>/^wos-session=[^;\\s]+/.test(cookie)),"help minted session");
+  const body=await help.text();
+  assert.match(body,/Account access help/);
+  assert.ok(body.includes('href="/sign-in"'),"help must reuse existing hosted sign-in");
+  assert.ok(!body.includes('id="profile"')&&!body.includes('id="security"'),"help rendered account sections");
  }
  let library=html;
  if(dedicated){

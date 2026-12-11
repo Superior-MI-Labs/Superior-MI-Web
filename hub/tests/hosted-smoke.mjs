@@ -12,7 +12,7 @@ const health=await request("/healthz",90000);
 assert.equal(health.status,200);
 assert.deepEqual(await health.json(),{status:"ok",mode});
 if(mode==="bootstrap"){
- for(const path of ["/","/applications","/account","/sign-in","/sign-up","/sign-in-error","/callback?code=invalid-fixture","/unknown"]){
+ for(const path of ["/","/applications","/account-help","/account","/sign-in","/sign-up","/sign-in-error","/callback?code=invalid-fixture","/unknown"]){
   const r=await request(path);
   assert.equal(r.status,503,path);
   assert.equal(r.headers.get("cache-control"),"no-store");

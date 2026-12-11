@@ -4,7 +4,8 @@ export function accountProfile(session,env=process.env,observe=()=>{}){
  assertHubSessionBinding(session,env);
  // Optional staging evidence only, after the existing SDK and binding checks.
  try{observe(session.user.id)}catch{}
- const {email,firstName,lastName}=session.user;
+ const {email,firstName,lastName,emailVerified}=session.user;
  const name=[firstName,lastName].filter(v=>typeof v==="string"&&v.trim()).join(" ").trim();
- return {email:typeof email==="string"&&email.trim()?email:"Not provided",name:name||"Not provided"};
+ const hasEmail=typeof email==="string"&&Boolean(email.trim());
+ return {email:hasEmail?email:"Not provided",name:name||"Not provided",emailStatus:!hasEmail?"unknown":emailVerified===true?"verified":emailVerified===false?"unverified":"unknown"};
 }

@@ -1,0 +1,8 @@
+export const metadata={title:"Account access help · Superior MI Hub"};
+export default function AccountHelp(){
+ return <div><span className="eyebrow">Superior MI / Account support</span><h1>Account access help</h1><p>Use our existing secure sign-in flow to access your account. This page does not request your email, password, recovery code or account information.</p>
+ <section className="panel" aria-labelledby="access-title"><h2 id="access-title">Can't sign in?</h2><p>Start a fresh sign-in and choose the authentication method you originally used. If you use a password, select the password reset option on the hosted sign-in page when available. For a social sign-in, recover access with that provider first.</p><a className="button" href="/sign-in">Continue to secure sign-in</a></section>
+ <section className="panel" aria-labelledby="verify-title"><h2 id="verify-title">Email verification</h2><p>If the hosted sign-in requests email verification, follow its instructions. Check your inbox and junk folder. Only enter a verification code in the authentication flow that requested it.</p></section>
+ <section className="panel" aria-labelledby="support-title"><h2 id="support-title">Lost access or need account changes?</h2><p>If you cannot access your original email or sign-in provider, or need to change your personal information, contact the Superior MI staging administrator through your existing support channel. Do not create a second account to recover existing resources. Account ownership must be established before any recovery or change.</p><p>Never share a password, one-time code, session cookie or access token with support.</p></section>
+ <p><a href="/">Return to Hub</a></p></div>;
+}
