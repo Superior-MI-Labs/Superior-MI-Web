@@ -3,6 +3,7 @@ import {checkEnabledBoundary} from "./auth-boundary.mjs";
 import {checkPublicLibrary} from "./public-library.mjs";
 import {spawn} from "node:child_process";
 import {once} from "node:events";
+import {readFile} from "node:fs/promises";
 import {createServer} from "node:net";
 const reserve=createServer();reserve.listen(0,"127.0.0.1");await once(reserve,"listening");
 const port=reserve.address().port;await new Promise(resolve=>reserve.close(resolve));
@@ -18,6 +19,28 @@ try{
  assert.equal(landing.status,200);
  await checkPublicLibrary(path=>request(path),{requireDedicated:true});
  await checkEnabledBoundary((path,headers)=>request(path,{headers:{"x-forwarded-proto":"https",...headers}}),{client:process.env.WORKOS_CLIENT_ID,callback:process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI},{recovery:true});
+ // Exercise real built Server Action references, not invented IDs. These
+ // probes must be rejected before any action or provider call is dispatched.
+ const manifest=JSON.parse(await readFile(new URL("../.next/server/server-reference-manifest.json",import.meta.url),"utf8"));
+ const actionIds=Object.keys(manifest.node??{});
+ assert.ok(actionIds.length>0,"no built account actions found");
+ for(const path of ["/","/applications","/account-help","/sign-in","/callback","/sign-in-error","/healthz","/unknown"]){
+  const forged=await request(path,{headers:{"x-workos-session":"forged-fixture","x-workos-middleware":"true","x-url":"https://hub.example.test/account"}});
+  assert.equal(forged.status,400,"off-account reserved header must be denied: "+path);
+  assert.match(forged.headers.get("cache-control")??"",/no-store/i);
+  assert.ok(!forged.headers.has("set-cookie")&&!forged.headers.has("location"));
+  for(const actionId of actionIds){
+   const post=await request(path,{method:"POST",headers:{"next-action":actionId,"content-type":"text/plain","origin":base},body:"[]"});
+   assert.equal(post.status,405,"off-account action must be denied: "+path);
+   assert.match(post.headers.get("cache-control")??"",/no-store/i);
+   assert.ok(!post.headers.has("set-cookie")&&!post.headers.has("location"));
+  }
+  const form=new FormData();form.set("$ACTION_ID_"+actionIds[0],"");
+  const post=await request(path,{method:"POST",headers:{origin:base},body:form});
+  assert.equal(post.status,405,"off-account progressive form must be denied: "+path);
+ }
+ console.log("PASS built action ingress isolation and reserved-header rejection");
+
 }finally{
  child.kill("SIGTERM");if(child.exitCode===null)await once(child,"exit");
 }
