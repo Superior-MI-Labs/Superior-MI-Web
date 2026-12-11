@@ -4,16 +4,31 @@ import {withAuth,signOut} from "@workos-inc/authkit-nextjs";
 import {redirect} from "next/navigation";
 import {hubConfig} from "../../config.mjs";
 export const dynamic="force-dynamic";
+export const metadata={title:"Account Center · Superior MI Hub"};
 const observeQualification=createHubQualification();
-function SignOut(){return <form action={async()=>{"use server";const {origin}=hubConfig();await signOut({returnTo:origin+"/"});}}><button type="submit">Sign out</button></form>}
+function SignOut(){return <form action={async()=>{"use server";const {origin}=hubConfig();await signOut({returnTo:origin+"/"});}}><button type="submit" className="secondary-button">Sign out</button></form>}
 export default async function Account(){
  hubConfig();
  const session=await withAuth();
  if(!session.user)redirect("/sign-in");
  let profile;
  try{profile=accountProfile(session,process.env,observeQualification)}catch{return <><h1>Access unavailable</h1><p>Sign out and authenticate again with Superior MI Hub.</p><SignOut/></>}
- return <><h1>Your account</h1><p>Manage your Superior MI identity. This staging account does not grant access to applications or devices.</p>
- <section className="panel" aria-labelledby="profile-title"><h2 id="profile-title">Profile</h2><dl><dt>Email</dt><dd>{profile.email}</dd><dt>Name</dt><dd>{profile.name}</dd></dl></section>
- <section className="panel" aria-labelledby="session-title"><h2 id="session-title">Session</h2><p>Signed in through WorkOS. Sign out to end this browser session.</p><SignOut/></section>
- <section className="panel" aria-labelledby="connections-title"><h2 id="connections-title">Connected applications and devices</h2><p>Connection management is not enabled in this staging release. No application or local device permissions are granted by this login.</p></section><section className="panel"><h2>Application library</h2><p>Public project destinations are separate from account-connected applications.</p><a className="button" href="/applications">Browse applications</a></section></>;
+ return <div className="account-center">
+  <div className="page-intro"><span className="eyebrow">Superior MI / Account Center</span><h1>Your account</h1><p>Manage your identity and explore the Superior MI ecosystem.</p></div>
+  <div className="account-layout">
+   <aside className="account-sidebar"><nav aria-label="Account sections">
+    <a href="#overview">Overview</a><a href="#profile">Personal information</a><a href="#security">Sign-in &amp; security</a><a href="#devices">Devices</a><a href="#integrations">Integrations</a><a href="#applications">Applications</a>
+   </nav><p className="small">Private staging environment</p></aside>
+   <div className="account-content">
+    <section className="panel account-overview" id="overview" aria-labelledby="overview-title"><div className="account-avatar" aria-hidden="true">SM</div><div className="account-identity"><span className="status-label">Signed in</span><h2 id="overview-title">{profile.name==="Not provided"?"Superior MI account":profile.name}</h2><p>{profile.email}</p></div></section>
+    <section className="panel" id="profile" aria-labelledby="profile-title"><h2 id="profile-title">Personal information</h2><p>Identity details from your verified WorkOS session.</p><dl className="profile-fields"><div><dt>Name</dt><dd>{profile.name}</dd></div><div><dt>Email</dt><dd>{profile.email}</dd></div></dl><p className="small">Profile editing is not enabled in this staging release.</p></section>
+    <section className="panel" id="security" aria-labelledby="session-title"><h2 id="session-title">Sign-in &amp; security</h2><p>This browser session is authenticated through WorkOS. Signing out ends this Hub session, not unrelated integrations or devices.</p><div className="setting-row"><div><strong>Current browser session</strong><p className="small">Sign out when you finish using a shared computer.</p></div><SignOut/></div><p className="small">Authentication methods, recovery and additional session controls are not yet managed in this Hub.</p></section>
+    <div className="account-grid">
+     <section className="panel" id="devices" aria-labelledby="devices-title"><h2 id="devices-title">Devices</h2><span className="availability-label">Not available in staging</span><p>Device registration and removal will appear here when qualified. Signing in does not register a device or enable remote access.</p></section>
+     <section className="panel" id="integrations" aria-labelledby="integrations-title"><h2 id="integrations-title">Integrations</h2><span className="availability-label">Not available in staging</span><p>Connected services require their own authorization. This Hub cannot yet list or disconnect integrations.</p></section>
+    </div>
+    <section className="panel" id="applications" aria-labelledby="applications-title"><h2 id="applications-title">Application library</h2><p>Explore public projects. Opening a project does not share your account or grant access to private resources.</p><a className="button" href="/applications">Browse applications</a></section>
+   </div>
+  </div>
+ </div>;
 }

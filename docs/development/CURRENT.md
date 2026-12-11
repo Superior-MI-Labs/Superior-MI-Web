@@ -27,3 +27,7 @@ Hosted Hub staging at https://superior-mi-hub.onrender.com/ has verified Google 
 ## Next gate
 
 Finish public showcase release qualification, then prepare useful account/connection visibility from the existing verified provider and gateway authorities once their read contracts exist. Keep public content registry-derived. Coordinate with the OpenAI Plugin and Browser Extension agents through https://github.com/Superior-MI-Labs/.github/issues/2. No speculative storage, universal renderer registry or central application state.
+
+## Account Center product track (2026-12-11)
+
+See [Hub Account Center roadmap](../../hub/docs/account-center-roadmap.md). AC1 evolves the existing protected account and public landing surfaces; staging identity, sign-out, headers, SiteRegistry and qualification remain unchanged. No release or live authenticated UX claim until exact evidence. Platform R2/R3 proceeds independently; AC4 follows qualified owner contracts.
