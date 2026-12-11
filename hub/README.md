@@ -26,3 +26,6 @@ The Hub exposes one public `/applications` route linked from the landing page an
 See [account center roadmap](docs/account-center-roadmap.md). The Hub stays keyless. Public account access help directs visitors to the existing hosted sign-in; it does not collect credentials, establish account ownership, reset passwords itself or expose account data. The profile reports the bound session's email verification flag when present; absent or malformed status is unknown. Provider-backed editing and recovery qualification remain separate.
 
 In AC2b1, the staging-only Profile service test is an explicit read-only account compatibility experiment. A matched receipt does not enable editing, prove revocation behavior, or authorize a device. No user ID, provider payload or credential is exposed; see the roadmap for the actual A/B test gates.
+
+
+The [Account Center 1.0 exit review](docs/account-center-roadmap.md#account-center-10--release-target-and-exit-review) is the current release target, not a production readiness claim. In staging, the password API compatibility probe is a temporary diagnostic, not a password management control. Use the existing [live runbook](docs/live-account-qualification.md) to record finite real-account outcomes; do not introduce permanent duplicate reads or broaden privileges when a provider probe fails.
