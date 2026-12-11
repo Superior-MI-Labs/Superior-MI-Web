@@ -5,6 +5,7 @@ import {assertHubSessionBinding} from "./session-binding.mjs";
 const origin="https://superior-mi-hub.onrender.com";
 const endpoint="https://api.workos.com/_widgets/UserProfile/me";
 const authenticationEndpoint="https://api.workos.com/_widgets/UserProfile/authentication-information";
+const sessionsEndpoint="https://api.workos.com/_widgets/UserProfile/sessions";
 const maxBytes=32*1024;
 export function profileServiceCheckEnabled(env=process.env){
  return env.SMI_HUB_AUTH==="enabled"&&env.RENDER_EXTERNAL_URL===origin&&env.NEXT_PUBLIC_WORKOS_REDIRECT_URI===origin+"/callback";
@@ -21,7 +22,7 @@ async function readProfile(response){
   return JSON.parse(text);
  }finally{void reader.cancel().catch(()=>{});}
 }
-// Private transport for the two fixed provider-owned self-service endpoints.
+// Private transport for fixed provider-owned self-service endpoints.
 // No HTTP caller supplies URL, operation, headers, account ID or token.
 async function requestSelf(session,request,target,names){
  const writing=names!==undefined;
@@ -135,6 +136,35 @@ function projectAuthentication(profile,auth){
  const methods=auth?.data?.verificationMethods;
  return {social,otherSocial,password:factorStatus(methods,"Password","Password"),passkey:factorStatus(methods,"Passkey","Passkey"),mfa:factorStatus(methods,"Mfa","MFA")};
 }
+// Provider session records can span applications. Select only the exact SDK
+// session ID, after validating every returned record's subject. Never infer
+// that another session belongs to this Hub or expose its ID or metadata.
+const authenticationFlags=Object.freeze({
+ usedPasswordAuth:"password",usedPasskeyAuth:"passkey",usedGoogleOauth:"google",
+ usedAppleOauth:"apple",usedGithubOauth:"github",usedMicrosoftOauth:"microsoft",
+ usedBitbucketOauth:"bitbucket",usedGitLabOauth:"gitlab",usedLinkedInOauth:"linkedin",
+ usedSlackOauth:"slack",usedXeroOauth:"xero",usedSsoAuth:"sso",usedMagicAuth:"magic_auth"
+});
+function projectCurrentSession(session,payload){
+ if(!record(payload)||!Array.isArray(payload.data))return {status:"unavailable"};
+ if(payload.data.some(row=>!record(row)||typeof row.id!=="string"||!row.id||typeof row.userlandUserId!=="string"||!row.userlandUserId))return {status:"unavailable"};
+ if(payload.data.some(row=>row.userlandUserId!==session.user.id))return {status:"subject_mismatch"};
+ const matches=payload.data.filter(row=>row.id===session.sessionId);
+ if(matches.length===0)return {status:"not_reported"};
+ if(matches.length!==1)return {status:"unavailable"};
+ const row=matches[0];
+ if(row.usedImpersonation!==false||row.impersonatorUserId||row.impersonatorEmail)return {status:"unknown"};
+ if(Object.keys(authenticationFlags).some(k=>typeof row[k]!=="boolean"))return {status:"unknown"};
+ const methods=Object.entries(authenticationFlags).filter(([key])=>row[key]).map(([,method])=>method);
+ if(!methods.length)return {status:"unknown"};
+ return {status:"reported",methods};
+}
+async function readCurrentSession(session,request){
+ try{
+  const result=await requestSelf(session,request,sessionsEndpoint);
+  return result.status==="matched"?projectCurrentSession(session,result.payload):{status:result.status};
+ }catch{return {status:"unavailable"};}
+}
 export async function checkAuthenticationMethods(session,binding,env=process.env,request=fetch){
  if(!profileServiceCheckEnabled(env))return {status:"disabled"};
  const expected=authenticationCheckBinding(session,env);
@@ -146,10 +176,12 @@ export async function checkAuthenticationMethods(session,binding,env=process.env
  // The second endpoint is provider-defined self access without a subject
  // field; send the same bound token as the successfully matched profile.
  // No call if preflight failed, and no cross-user fallback or admin key.
- let info;
- try{info=await requestSelf(session,request,authenticationEndpoint);}catch{info={status:"unavailable"};}
+ const [info,currentSession]=await Promise.all([
+  requestSelf(session,request,authenticationEndpoint).catch(()=>({status:"unavailable"})),
+  readCurrentSession(session,request)
+ ]);
  const validInfo=info.status==="matched"&&record(info.payload?.data?.verificationMethods);
  const snapshot=projectAuthentication(profile.profile,validInfo?info.payload:null);
  const partial=!validInfo||Object.values(snapshot.social).includes("unknown")||[snapshot.otherSocial,snapshot.password,snapshot.passkey,snapshot.mfa].includes("unknown");
- return {status:"matched",securityStatus:validInfo?(partial?"partial":"reported"):info.status==="provider_rejected"?"provider_rejected":"unavailable",snapshot};
+ return {status:"matched",securityStatus:validInfo?(partial?"partial":"reported"):info.status==="provider_rejected"?"provider_rejected":"unavailable",snapshot,currentSession};
 }
