@@ -24,6 +24,9 @@ export async function checkPublicLibrary(request,{requireDedicated=false}={}){
   assert.ok(!help.headers.getSetCookie().some(cookie=>/^wos-session=[^;\\s]+/.test(cookie)),"help minted session");
   const body=await help.text();
   assert.match(body,/Account access help/);
+  assert.match(body,/Using another sign-in method/);
+  assert.match(body,/do not automatically merge/);
+  assert.ok(body.includes('id="linking-title"'),"missing identity-linking guidance target");
   assert.ok(body.includes('href="/sign-in"'),"help must reuse existing hosted sign-in");
   assert.ok(!body.includes('id="profile"')&&!body.includes('id="security"'),"help rendered account sections");
  }
