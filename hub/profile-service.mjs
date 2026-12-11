@@ -185,3 +185,40 @@ export async function checkAuthenticationMethods(session,binding,env=process.env
  const partial=!validInfo||Object.values(snapshot.social).includes("unknown")||[snapshot.otherSocial,snapshot.password,snapshot.passkey,snapshot.mfa].includes("unknown");
  return {status:"matched",securityStatus:validInfo?(partial?"partial":"reported"):info.status==="provider_rejected"?"provider_rejected":"unavailable",snapshot,currentSession};
 }
+
+// Recent authentication is not a new session authority. The SDK reads the
+// auth_time of the independently verified request session; a refresh alone
+// must not count as fresh authentication. Only finite status reaches UI.
+const recentAuthMaxAge=300;
+function checkSessionCorrelation(session,binding,env){
+ if(!profileServiceCheckEnabled(env))return "disabled";
+ const expected=authenticationCheckBinding(session,env);
+ if(!expected)return "session_rejected";
+ return expected===binding?"matched":"stale_form";
+}
+export async function recentAuthenticationStatus(session,binding,checkRecentAuth,env=process.env,now=Date.now){
+ const status=checkSessionCorrelation(session,binding,env);
+ if(status!=="matched")return status;
+ try{
+  const result=await checkRecentAuth({maxAge:recentAuthMaxAge});
+  if(!result||typeof result.isStale!=="boolean"||!(result.authenticatedAt instanceof Date))return "unknown";
+  const time=result.authenticatedAt.getTime(),current=now();
+  // The pinned SDK tolerates any future auth_time. Our sensitive-operation
+  // policy fails closed on malformed or implausibly future timestamps.
+  if(!Number.isSafeInteger(time)||time<=0||time%1000!==0||!Number.isFinite(current)||time>current)return "unknown";
+  return !result.isStale&&Math.floor(current/1000)-time/1000<=recentAuthMaxAge?"recent":"stale";
+ }catch{return "unavailable";}
+}
+export async function prepareFreshSignIn(session,binding,getSignInUrl,env=process.env){
+ const status=checkSessionCorrelation(session,binding,env);
+ if(status!=="matched")return {status};
+ try{
+  // No pending operation, caller-selected identity, login hint, callback,
+  // or return target. The SDK owns PKCE and sealed OAuth state.
+  const url=await getSignInUrl({maxAge:0,returnTo:"/account",redirectUri:env.NEXT_PUBLIC_WORKOS_REDIRECT_URI});
+  const u=new URL(url);
+  const expected={client_id:env.WORKOS_CLIENT_ID,redirect_uri:env.NEXT_PUBLIC_WORKOS_REDIRECT_URI,response_type:"code",provider:"authkit",screen_hint:"sign-in",max_age:"0",code_challenge_method:"S256"};
+  if(u.origin!=="https://api.workos.com"||u.pathname!=="/user_management/authorize"||u.username||u.password||u.hash||Object.entries(expected).some(([key,value])=>u.searchParams.getAll(key).length!==1||u.searchParams.get(key)!==value)||!u.searchParams.get("state")||!u.searchParams.get("code_challenge"))return {status:"unavailable"};
+  return {status:"redirect",url};
+ }catch{return {status:"unavailable"};}
+}
