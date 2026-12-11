@@ -2,7 +2,7 @@
 import {withAuth,checkRecentAuth,getSignInUrl} from "@workos-inc/authkit-nextjs";
 import {redirect} from "next/navigation";
 import {hubConfig} from "../../config.mjs";
-import {checkAuthenticationMethods,profileServiceCheckEnabled,recentAuthenticationStatus,prepareFreshSignIn,checkPasswordContract} from "../../profile-service.mjs";
+import {checkAuthenticationMethods,profileServiceCheckEnabled,recentAuthenticationStatus,prepareFreshSignIn} from "../../profile-service.mjs";
 export async function checkCurrentAuthentication(binding){
  if(!profileServiceCheckEnabled())return {status:"disabled"};
  try{
@@ -23,8 +23,3 @@ export async function startFreshAuthentication(binding){
  redirect(result.url);
 }
 
-export async function inspectPasswordContract(binding){
- if(!profileServiceCheckEnabled())return {status:"disabled"};
- try{hubConfig();return await checkPasswordContract(await withAuth(),binding);}
- catch{return {status:"unavailable"};}
-}
