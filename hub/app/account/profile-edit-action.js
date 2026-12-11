@@ -14,7 +14,7 @@ export async function saveProfileNames(binding,_previous,form){
  try{
   const refreshed=await refreshSession();
   const names=validateProfileNames(form);
-  if(profileEditBinding(refreshed)!==binding||!names||["firstName","lastName"].some(k=>(refreshed.user[k]??"")!==names[k]))return "saved_refresh_needed";
+  if(!profileEditBinding(refreshed,process.env,false)||profileEditBinding(refreshed,process.env,false)!==profileEditBinding(session,process.env,false)||!names||["firstName","lastName"].some(k=>(refreshed.user[k]??"")!==names[k]))return "saved_refresh_needed";
   revalidatePath("/account");
   return "saved";
  }catch{return "saved_refresh_needed";}

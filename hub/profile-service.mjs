@@ -46,11 +46,11 @@ export function profileEditingEnabled(env=process.env){
 }
 // A non-authorizing form correlation value, not a credential. Binding remains
 // enforced by AuthKit and the provider on every call; no raw ID leaves server.
-export function profileEditBinding(session,env=process.env){
+export function profileEditBinding(session,env=process.env,includeNames=true){
  if(!profileEditingEnabled(env))return null;
  try{assertHubSessionBinding(session,env);}catch{return null;}
  if(typeof session.sessionId!=="string"||!session.sessionId||session.sessionId.length>256)return null;
- return createHash("sha256").update(JSON.stringify(["hub-profile-edit-v1",env.WORKOS_ISSUER,env.WORKOS_CLIENT_ID,session.user.id,session.sessionId])).digest("hex");
+ return createHash("sha256").update(JSON.stringify(["hub-profile-edit-v1",env.WORKOS_ISSUER,env.WORKOS_CLIENT_ID,session.user.id,session.sessionId,...(includeNames?[session.user.firstName??"",session.user.lastName??""]:[])])).digest("hex");
 }
 export function validateProfileNames(form){
  if(!(form instanceof FormData))return null;
@@ -79,6 +79,14 @@ export async function updateProfileNames(session,binding,form,env=process.env,re
  try{before=await requestProfile(session,request);}catch{return "unavailable";}
  if(before.status!=="matched")return before.status;
  if(matchesNames(before.profile,names))return "saved";
+ // WorkOS social sign-in can overwrite profile names. Never offer a durable
+ // name mutation when linked OAuth identities exist or are not known.
+ const linked=before.profile.oauthProfiles;
+ if(linked!==null&&(!linked||typeof linked!=="object"||Array.isArray(linked)))return "identity_source_unknown";
+ if(linked!==null&&Object.keys(linked).length!==0)return "provider_managed";
+ // Avoid blindly overwriting changes made since this form/session was rendered.
+ // This is an advisory preflight, not an atomic compare-and-swap at WorkOS.
+ if(!matchesNames(before.profile,{firstName:session.user.firstName??"",lastName:session.user.lastName??""}))return "stale_profile";
  try{
   const result=await requestProfile(session,request,names);
   if(result.status!=="matched")return result.status;
