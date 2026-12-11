@@ -21,3 +21,6 @@ See [live account qualification](docs/live-account-qualification.md) for the act
 ## Public application library
 
 The Hub exposes one public `/applications` route linked from the landing page and verified account dashboard. The server-rendered library is projected directly from the repository's canonical SiteRegistry. Navigation does not initiate authentication automatically; `/account` remains protected. Hosted smoke accepts the previous deployed layout during rollout, while built-runtime smoke requires the dedicated route. The project destinations are public links, not authenticated app launches, account-linked state, or evidence of connectivity. The Hub build requires the repository checkout (including `src/registry`); changes to that shared source trigger Hub qualification. No copied registry or persistence is introduced.
+
+## Account Center
+See [account center roadmap](docs/account-center-roadmap.md). The Hub stays keyless. Public account access help directs visitors to the existing hosted sign-in; it does not collect credentials, establish account ownership, reset passwords itself or expose account data. The profile reports the bound session's email verification flag when present; absent or malformed status is unknown. Provider-backed editing and recovery qualification remain separate.
