@@ -6,6 +6,8 @@ const origin="https://superior-mi-hub.onrender.com";
 const endpoint="https://api.workos.com/_widgets/UserProfile/me";
 const authenticationEndpoint="https://api.workos.com/_widgets/UserProfile/authentication-information";
 const sessionsEndpoint="https://api.workos.com/_widgets/UserProfile/sessions";
+const widgetsEndpoint="https://api.workos.com/client/graphql";
+const passwordContractQuery="query HubPasswordContract { me { id emailVerified passwordSet } authenticationSettings { passwordAuthEnabled } }";
 const maxBytes=32*1024;
 export function profileServiceCheckEnabled(env=process.env){
  return env.SMI_HUB_AUTH==="enabled"&&env.RENDER_EXTERNAL_URL===origin&&env.NEXT_PUBLIC_WORKOS_REDIRECT_URI===origin+"/callback";
@@ -24,16 +26,19 @@ async function readProfile(response){
 }
 // Private transport for fixed provider-owned self-service endpoints.
 // No HTTP caller supplies URL, operation, headers, account ID or token.
-async function requestSelf(session,request,target,names){
- const writing=names!==undefined;
+async function requestProviderJson(session,request,target,{body,writing=false}={}){
+ const posting=body!==undefined;
  const headers={Authorization:"Bearer "+session.accessToken,Accept:"application/json"};
- if(writing)headers["Content-Type"]="application/json";
- const r=await request(target,{method:writing?"POST":"GET",headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000),...(writing?{body:JSON.stringify(names)}:{})});
+ if(posting)headers["Content-Type"]="application/json";
+ const r=await request(target,{method:posting?"POST":"GET",headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000),...(posting?{body:JSON.stringify(body)}:{})});
  if(r.status!==200){
   void r.body?.cancel().catch(()=>{});
   return {status:r.status===401||r.status===403?"provider_rejected":writing?"write_uncertain":"unavailable"};
  }
  return {status:"matched",payload:await readProfile(r)};
+}
+function requestSelf(session,request,target,names){
+ return requestProviderJson(session,request,target,{body:names,writing:names!==undefined});
 }
 async function requestProfile(session,request,names){
  const result=await requestSelf(session,request,endpoint,names);
@@ -221,4 +226,31 @@ export async function prepareFreshSignIn(session,binding,getSignInUrl,env=proces
   if(u.origin!=="https://api.workos.com"||u.pathname!=="/user_management/authorize"||u.username||u.password||u.hash||Object.entries(expected).some(([key,value])=>u.searchParams.getAll(key).length!==1||u.searchParams.get(key)!==value)||!u.searchParams.get("state")||!u.searchParams.get("code_challenge"))return {status:"unavailable"};
   return {status:"redirect",url};
  }catch{return {status:"unavailable"};}
+}
+
+/**
+ * Temporary staging qualification of the public Widgets GraphQL contract.
+ * This POST carries a fixed read-only query, not a mutation. No generic query
+ * forwarding, credentials, target subject, or response payload reaches UI.
+ */
+export async function checkPasswordContract(session,binding,env=process.env,request=fetch){
+ const status=checkSessionCorrelation(session,binding,env);
+ if(status!=="matched")return {status};
+ let result;
+ try{
+  result=await requestProviderJson(session,request,widgetsEndpoint,{body:{query:passwordContractQuery,operationName:"HubPasswordContract"}});
+ }catch{return {status:"unavailable"};}
+ if(result.status!=="matched")return {status:result.status};
+ const payload=result.payload;
+ // GraphQL can report authorization or resolver failure at HTTP 200.
+ // Even partial data with errors is not sufficient contract evidence.
+ if(!record(payload))return {status:"unavailable"};
+ if(Object.hasOwn(payload,"errors")&&(!Array.isArray(payload.errors)||payload.errors.length>0))return {status:"query_rejected"};
+ const me=payload.data?.me,settings=payload.data?.authenticationSettings;
+ if(!record(me)||typeof me.id!=="string"||!me.id)return {status:"unavailable"};
+ if(me.id!==session.user.id)return {status:"subject_mismatch"};
+ if(typeof me.emailVerified!=="boolean"||typeof me.passwordSet!=="boolean"||!record(settings)||typeof settings.passwordAuthEnabled!=="boolean")return {status:"partial"};
+ // Provider-reported facts are not permission to enroll, or evidence of
+ // a usable recovery credential. Elevated verification is not performed.
+ return {status:"matched",emailVerified:me.emailVerified,passwordSet:me.passwordSet,passwordAuthEnabled:settings.passwordAuthEnabled};
 }
