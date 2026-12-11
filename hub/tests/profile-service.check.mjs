@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {checkProfileService,profileServiceCheckEnabled,profileEditingEnabled,profileEditBinding,validateProfileNames,updateProfileNames} from "../profile-service.mjs";
+import {checkProfileService,profileServiceCheckEnabled,profileEditingEnabled,profileEditBinding,validateProfileNames,updateProfileNames,authenticationCheckBinding,checkAuthenticationMethods} from "../profile-service.mjs";
 const env={SMI_HUB_AUTH:"enabled",RENDER_EXTERNAL_URL:"https://superior-mi-hub.onrender.com",NEXT_PUBLIC_WORKOS_REDIRECT_URI:"https://superior-mi-hub.onrender.com/callback",WORKOS_ISSUER:"https://api.workos.com/user_management/client_environment",WORKOS_CLIENT_ID:"client_hub"};
 function session(id="user_a",overrides={}){
  const claims={iss:env.WORKOS_ISSUER,client_id:env.WORKOS_CLIENT_ID,sub:id,...overrides};
@@ -97,4 +97,41 @@ test("linked social or unknown source and stale provider profile deny name write
  assert.notEqual(profileEditBinding(newer,editEnv),binding);
  assert.equal(profileEditBinding(newer,editEnv,false),profileEditBinding(a,editEnv,false));
  assert.equal(await updateProfileNames(newer,binding,names(),editEnv,()=>{throw Error("unexpected network");}),"stale_form");
+});
+
+const selfProfile=(id="user_a")=>({id,email:"private@example.test",oauthProfiles:{GoogleOAuth:{id:"provider-secret",email:"private@gmail.test",lastLoginAt:"private-date"}}});
+const authInfo={data:{verificationMethods:{Password:{provider:"Password",isSetUp:false,isCurrentSession:false,lastUsed:"private-date"},Passkey:{provider:"Passkey",isSetUp:true,isCurrentSession:false,passKeys:[{id:"private-factor"}]},Mfa:{provider:"MFA",isSetUp:true}},passwordSettings:{private:"policy"}}};
+test("inventory uses current session and only fixed self reads, returns finite states",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env),calls=[];
+ assert.ok(binding);assert.equal(profileEditingEnabled(env),false);
+ const request=async(url,opts)=>{
+  calls.push(url);assert.equal(opts.method,"GET");assert.equal(opts.headers.Authorization,"Bearer "+a.accessToken);assert.equal(opts.redirect,"error");assert.equal(opts.cache,"no-store");assert.equal(opts.body,undefined);
+  return response(url.endsWith("/me")?selfProfile():authInfo);
+ };
+ const result=await checkAuthenticationMethods(a,binding,env,request);
+ assert.deepEqual(calls,["https://api.workos.com/_widgets/UserProfile/me","https://api.workos.com/_widgets/UserProfile/authentication-information"]);
+ assert.deepEqual(result,{status:"matched",securityStatus:"reported",snapshot:{social:{google:"linked",apple:"not_reported",github:"not_reported",microsoft:"not_reported"},otherSocial:"not_reported",password:"not_configured",passkey:"configured",mfa:"configured"}});
+ assert.doesNotMatch(JSON.stringify(result),/private|provider-secret|user_a|passKeys/);
+});
+test("inventory rejects disabled/stale/foreign sessions and provider subject mismatch before second read",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env);let count=0;
+ const fail=()=>{count++;throw Error("unexpected");};
+ assert.deepEqual(await checkAuthenticationMethods(a,binding,{...env,SMI_HUB_AUTH:"bootstrap"},fail),{status:"disabled"});
+ assert.deepEqual(await checkAuthenticationMethods(editSession("user_b"),binding,env,fail),{status:"stale_form"});
+ assert.deepEqual(await checkAuthenticationMethods(editSession("user_a","session_b"),binding,env,fail),{status:"stale_form"});
+ assert.deepEqual(await checkAuthenticationMethods({...a,impersonator:{}},binding,env,fail),{status:"session_rejected"});
+ assert.equal(count,0);
+ assert.deepEqual(await checkAuthenticationMethods(a,binding,env,async(_url,opts)=>{count++;assert.equal(opts.method,"GET");return response(selfProfile("user_b"));}),{status:"subject_mismatch"});assert.equal(count,1);
+});
+test("partial and malformed information stays unknown; denial does not imply no credentials",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env);
+ const check=(p,s)=>checkAuthenticationMethods(a,binding,env,async(url)=>url.endsWith("/me")?response(p):s());
+ const denied=await check(selfProfile(),()=>response({},403));
+ assert.equal(denied.status,"matched");assert.equal(denied.securityStatus,"provider_rejected");assert.equal(denied.snapshot.password,"unknown");assert.equal(denied.snapshot.social.google,"linked");
+ const bad=await check({id:"user_a",email:"x"},()=>response({data:{verificationMethods:{Password:{provider:"Password",isSetUp:"false"},Passkey:{provider:"Passkey",isSetUp:true,passKeys:[]},Mfa:null}}}));
+ assert.equal(bad.securityStatus,"partial");assert.equal(bad.snapshot.social.google,"unknown");assert.equal(bad.snapshot.password,"unknown");assert.equal(bad.snapshot.passkey,"unknown");assert.equal(bad.snapshot.mfa,"not_reported");
+ const future=await check({...selfProfile(),oauthProfiles:{NewProvider:{id:"future-secret"},GoogleOAuth:{email:"invalid"}}},()=>response(authInfo));
+ assert.equal(future.snapshot.otherSocial,"unknown");assert.equal(future.snapshot.social.google,"unknown");assert.equal(future.securityStatus,"partial");
+ const oversized=await check(selfProfile(),()=>response({data:"x".repeat(33000)}));
+ assert.equal(oversized.securityStatus,"unavailable");assert.equal(oversized.snapshot.passkey,"unknown");
 });
