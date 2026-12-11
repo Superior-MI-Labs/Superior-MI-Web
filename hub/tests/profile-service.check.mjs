@@ -101,17 +101,20 @@ test("linked social or unknown source and stale provider profile deny name write
 
 const selfProfile=(id="user_a")=>({id,email:"private@example.test",oauthProfiles:{GoogleOAuth:{id:"provider-secret",email:"private@gmail.test",lastLoginAt:"private-date"}}});
 const authInfo={data:{verificationMethods:{Password:{provider:"Password",isSetUp:false,isCurrentSession:false,lastUsed:"private-date"},Passkey:{provider:"Passkey",isSetUp:true,isCurrentSession:false,passKeys:[{id:"private-factor"}]},Mfa:{provider:"MFA",isSetUp:true}},passwordSettings:{private:"policy"}}};
+const sessionFlags=Object.fromEntries(["usedPasswordAuth","usedPasskeyAuth","usedGoogleOauth","usedAppleOauth","usedGithubOauth","usedMicrosoftOauth","usedBitbucketOauth","usedGitLabOauth","usedLinkedInOauth","usedSlackOauth","usedXeroOauth","usedSsoAuth","usedMagicAuth","usedImpersonation"].map(k=>[k,false]));
+const currentRow={...sessionFlags,id:"session_a",userlandUserId:"user_a",usedGoogleOauth:true,ipAddress:"private-ip",userAgent:"private-agent",currentLocation:{cityName:"private-city"},state:{tag:"active"},createdAt:"private-date"};
+const sessionInfo={data:[currentRow,{...currentRow,id:"other-session",usedGoogleOauth:false,usedPasswordAuth:true}]};
 test("inventory uses current session and only fixed self reads, returns finite states",async()=>{
  const a=editSession(),binding=authenticationCheckBinding(a,env),calls=[];
  assert.ok(binding);assert.equal(profileEditingEnabled(env),false);
  const request=async(url,opts)=>{
   calls.push(url);assert.equal(opts.method,"GET");assert.equal(opts.headers.Authorization,"Bearer "+a.accessToken);assert.equal(opts.redirect,"error");assert.equal(opts.cache,"no-store");assert.equal(opts.body,undefined);
-  return response(url.endsWith("/me")?selfProfile():authInfo);
+  return response(url.endsWith("/me")?selfProfile():url.endsWith("/sessions")?sessionInfo:authInfo);
  };
  const result=await checkAuthenticationMethods(a,binding,env,request);
- assert.deepEqual(calls,["https://api.workos.com/_widgets/UserProfile/me","https://api.workos.com/_widgets/UserProfile/authentication-information"]);
- assert.deepEqual(result,{status:"matched",securityStatus:"reported",snapshot:{social:{google:"linked",apple:"not_reported",github:"not_reported",microsoft:"not_reported"},otherSocial:"not_reported",password:"not_configured",passkey:"configured",mfa:"configured"}});
- assert.doesNotMatch(JSON.stringify(result),/private|provider-secret|user_a|passKeys/);
+ assert.deepEqual(calls,["https://api.workos.com/_widgets/UserProfile/me","https://api.workos.com/_widgets/UserProfile/authentication-information","https://api.workos.com/_widgets/UserProfile/sessions"]);
+ assert.deepEqual(result,{status:"matched",securityStatus:"reported",snapshot:{social:{google:"linked",apple:"not_reported",github:"not_reported",microsoft:"not_reported"},otherSocial:"not_reported",password:"not_configured",passkey:"configured",mfa:"configured"},currentSession:{status:"reported",methods:["google"]}});
+ assert.doesNotMatch(JSON.stringify(result),/private|provider-secret|user_a|passKeys|session_a|other-session/);
 });
 test("inventory rejects disabled/stale/foreign sessions and provider subject mismatch before second read",async()=>{
  const a=editSession(),binding=authenticationCheckBinding(a,env);let count=0;
@@ -134,4 +137,20 @@ test("partial and malformed information stays unknown; denial does not imply no 
  assert.equal(future.snapshot.otherSocial,"unknown");assert.equal(future.snapshot.social.google,"unknown");assert.equal(future.securityStatus,"partial");
  const oversized=await check(selfProfile(),()=>response({data:"x".repeat(33000)}));
  assert.equal(oversized.securityStatus,"unavailable");assert.equal(oversized.snapshot.passkey,"unknown");
+});
+
+test("session evidence selects exact current session only and fails closed on ambiguous or foreign records",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env);
+ const check=async(payload,status=200)=>(await checkAuthenticationMethods(a,binding,env,async(url)=>url.endsWith("/me")?response(selfProfile()):url.endsWith("/sessions")?response(payload,status):response(authInfo))).currentSession;
+ assert.deepEqual(await check(sessionInfo),{status:"reported",methods:["google"]});
+ assert.deepEqual(await check({data:[{...currentRow,usedGoogleOauth:false,usedPasswordAuth:true}]}),{status:"reported",methods:["password"]});
+ assert.deepEqual(await check({data:[{...currentRow,id:"other-session"}]}),{status:"not_reported"});
+ assert.deepEqual(await check({data:[currentRow,currentRow]}),{status:"unavailable"});
+ assert.deepEqual(await check({data:[currentRow,{...currentRow,id:"foreign-session",userlandUserId:"user_b"}]}),{status:"subject_mismatch"});
+ assert.deepEqual(await check({data:[{...currentRow,usedImpersonation:true}]}),{status:"unknown"});
+ assert.deepEqual(await check({data:[{...currentRow,usedPasswordAuth:undefined}]}),{status:"unknown"});
+ assert.deepEqual(await check({data:[{...currentRow,usedGoogleOauth:false}]}),{status:"unknown"});
+ assert.deepEqual(await check({data:[{...currentRow,userlandUserId:undefined}]}),{status:"unavailable"});
+ assert.deepEqual(await check({},403),{status:"provider_rejected"});
+ assert.deepEqual(await check({data:"x".repeat(33000)}),{status:"unavailable"});
 });
