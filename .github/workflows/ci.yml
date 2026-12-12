@@ -28,6 +28,28 @@ jobs:
       - name: Install
         run: npm install --no-audit --no-fund
 
+      # Temporary candidate-only extraction of public npm lock metadata.
+      # Remove this step before merge; no credential or environment output.
+      - name: Record generated public dependency lock
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'web/reproducible-dependency-lock'
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          if (lock.lockfileVersion !== 3 || !lock.packages || lock.name !== 'superior-mi-web') throw Error('Unexpected lock format');
+          for (const [name, entry] of Object.entries(lock.packages)) {
+            if (!name) continue;
+            const url = new URL(entry.resolved);
+            if (url.protocol !== 'https:' || url.hostname !== 'registry.npmjs.org' || url.port || url.username || url.password || url.search || url.hash || !entry.integrity) throw Error('Nonpublic or unpinned dependency');
+          }
+          const value = JSON.stringify(lock);
+          if (value.length > 300000 || /[^\x20-\x7e]/.test(value)) throw Error('Unexpected lock size or characters');
+          console.log('SMI_LOCK_BEGIN ' + value.length + ' ' + createHash('sha256').update(value).digest('hex'));
+          for (let i = 0; i < value.length; i += 1024) console.log('SMI_LOCK_PART ' + i + ' ' + value.slice(i, i + 1024));
+          console.log('SMI_LOCK_END');
+          JS
+
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
