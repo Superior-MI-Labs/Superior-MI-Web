@@ -4,6 +4,7 @@ import { getPublicApplicationGroups, PUBLIC_APPLICATIONS_ID } from "@/registry/p
 import { projectRegistryToGraph } from "@/graph/project-registry";
 import { projectPublicSearchEntries } from "@/discovery/public-search";
 import { PublicNodeSearch } from "./public-node-search";
+import { FragmentLink } from "./fragment-link";
 
 function publicNode(id: string) {
   const node = siteRegistry.requireNode(id);
@@ -30,10 +31,10 @@ export function PublicWorkspace() {
             <div><strong>Public environment</strong><small>No account required</small></div>
           </div>
           <nav aria-label="Workspace sections">
-            <a href="#workspace-overview">Overview</a>
-            <a href="#workspace-products">Products</a>
-            <a href="#workspace-research">Research</a>
-            <a href="#workspace-directory">Directory</a>
+            <FragmentLink targetId="workspace-overview">Overview</FragmentLink>
+            <FragmentLink targetId="workspace-products">Products</FragmentLink>
+            <FragmentLink targetId="workspace-research">Research</FragmentLink>
+            <FragmentLink targetId="workspace-directory">Directory</FragmentLink>
           </nav>
           <div className="workspace-rail__note">
             <span className="eyebrow">Access boundary</span>
@@ -42,7 +43,7 @@ export function PublicWorkspace() {
           </div>
         </aside>
         <div className="workspace-content">
-          <section id="workspace-overview" className="workspace-intro" aria-labelledby="workspace-title">
+          <section id="workspace-overview" tabIndex={-1} className="workspace-intro" aria-labelledby="workspace-title">
             <p className="workspace-path">Superior MI <span aria-hidden="true">/</span> Public workspace</p>
             <h1 id="workspace-title">{root.title}</h1>
             <p className="workspace-lead">Explore our technology, research and developer resources in one place.</p>
@@ -53,7 +54,7 @@ export function PublicWorkspace() {
               <Link className="workspace-action" href={siteRegistry.getRoute(ecosystem.id)}>Explore ecosystem <span aria-hidden="true">↗</span></Link>
             </div>
           </section>
-          <section id="workspace-products" className="workspace-section" aria-labelledby="workspace-products-title">
+          <section id="workspace-products" tabIndex={-1} className="workspace-section" aria-labelledby="workspace-products-title">
             <div className="workspace-heading"><div><p className="eyebrow">Technology</p><h2 id="workspace-products-title">Products in development</h2></div><Link href={siteRegistry.getRoute(products.id)}>Product directory</Link></div>
             <div className="workspace-grid">
               {development.map(project => (
@@ -68,7 +69,7 @@ export function PublicWorkspace() {
               </Link>
             </div>
           </section>
-          <section id="workspace-research" className="workspace-section" aria-labelledby="workspace-research-title">
+          <section id="workspace-research" tabIndex={-1} className="workspace-section" aria-labelledby="workspace-research-title">
             <div className="workspace-heading"><div><p className="eyebrow">Superior MI Labs</p><h2 id="workspace-research-title">Research and experiments</h2></div><Link href={siteRegistry.getRoute(labs.id)}>Explore Labs</Link></div>
             <div className="workspace-panel">
               <p>Independent prototypes for exploration and engineering research. These are not production-ready services.</p>
@@ -77,7 +78,7 @@ export function PublicWorkspace() {
               </ul>
             </div>
           </section>
-          <section id="workspace-directory" className="workspace-section" aria-labelledby="workspace-directory-title">
+          <section id="workspace-directory" tabIndex={-1} className="workspace-section" aria-labelledby="workspace-directory-title">
             <div className="workspace-heading"><div><p className="eyebrow">Resources</p><h2 id="workspace-directory-title">Explore the environment</h2></div><Link href={siteRegistry.getRoute(developers.id)}>Developer resources</Link></div>
             <div className="workspace-directory">
               {areas.map(node => <Link key={node.id} href={siteRegistry.getRoute(node.id)}><strong>{node.shortTitle}</strong><span>{node.summary}</span><span className={"status status--" + node.status}>{node.status}</span></Link>)}

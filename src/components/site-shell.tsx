@@ -1,4 +1,5 @@
 import { SiteHeader } from "./site-header";
+import { FragmentLink } from "./fragment-link";
 import type { ReactNode } from "react";
 import { siteRegistry } from "@/registry";
 
@@ -13,7 +14,7 @@ export function SiteShell({ children }: SiteShellProps) {
 
   return (
     <div className="site-shell">
-      <a className="site-skip-link" href="#main-content">Skip to content</a>
+      <FragmentLink className="site-skip-link" targetId="main-content">Skip to content</FragmentLink>
       <SiteHeader
         homeRoute={siteRegistry.getRoute(siteRegistry.rootId)}
         links={publicRootChildren.map((node) => ({

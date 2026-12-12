@@ -45,7 +45,7 @@ def check_page(page, url, width):
     page.keyboard.press("Enter")
     expect(page.get_by_role("main")).to_be_focused()
     expect(page.get_by_role("main")).to_be_in_viewport()
-    assert urlsplit(page.url).fragment == "main-content"
+    page.wait_for_url(url + "#main-content")
 
 def check_workspace(page, base):
     main = page.get_by_role("main")
@@ -68,6 +68,13 @@ def check_workspace(page, base):
     expect(product).to_have_count(1)
     # The canonical route is available from a normal link without graph interaction.
     expect(product).to_have_attribute("href", PROJECT)
+    sections = main.get_by_role("navigation", name="Workspace sections")
+    sections.get_by_role("link", name="Products", exact=True).click()
+    page.wait_for_url(base + PREFIX + "/#workspace-products")
+    expect(main.locator("#workspace-products")).to_be_focused()
+    page.go_back(wait_until="load")
+    page.wait_for_url(base + PREFIX + "/#main-content")
+    expect(main.get_by_role("heading", level=1)).to_have_text("Superior MI")
 
 def check_application_directory(page):
     main = page.get_by_role("main")
@@ -103,7 +110,14 @@ def check_content_layout(page, width, graph_first):
         link.click()
         expect(network).to_be_focused()
         expect(network).to_be_in_viewport()
-        assert urlsplit(page.url).fragment == "network-explorer"
+        page.wait_for_url(lambda url: urlsplit(url).fragment == "network-explorer")
+        previous = page.url
+        page.get_by_role("navigation", name="Primary navigation").get_by_role("link", name="Ecosystem", exact=True).click()
+        page.wait_for_url(lambda url: urlsplit(url).path == ECOSYSTEM)
+        expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Ecosystem")
+        page.go_back(wait_until="load")
+        page.wait_for_url(previous)
+        expect(page.get_by_role("link", name="Explore network", exact=True)).to_be_visible()
 
 def check_workspace_search(page, base):
     search = page.get_by_role("searchbox", name="Search public resources")
@@ -129,7 +143,8 @@ def check_workspace_search(page, base):
     page.wait_for_url(base + PROJECT)
     expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Browser Extension")
     page.go_back(wait_until="load")
-    assert urlsplit(page.url).path == PREFIX + "/"
+    page.wait_for_url(base + PREFIX + "/#main-content")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI")
     expect(page.get_by_role("searchbox", name="Search public resources")).to_be_visible()
 
 def check_search(page, base):

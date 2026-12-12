@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FragmentLink } from "./fragment-link";
 import type { ReactNode } from "react";
 import type { SiteNodeDefinition } from "@/registry";
 import { siteRegistry } from "@/registry";
@@ -40,7 +41,7 @@ export function NodePageShell({ node, children, showNetworkLink = false }: NodeP
       </section>
 
       {showNetworkLink ? (
-        <a className="node-network-link" href="#network-explorer">Explore network <span aria-hidden="true">↗</span></a>
+        <FragmentLink className="node-network-link" targetId="network-explorer">Explore network <span aria-hidden="true">↗</span></FragmentLink>
       ) : null}
 
       {children}
