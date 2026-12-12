@@ -151,25 +151,36 @@ const authenticationFlags=Object.freeze({
  usedBitbucketOauth:"bitbucket",usedGitLabOauth:"gitlab",usedLinkedInOauth:"linkedin",
  usedSlackOauth:"slack",usedXeroOauth:"xero",usedSsoAuth:"sso",usedMagicAuth:"magic_auth"
 });
-function projectCurrentSession(session,payload){
- if(!record(payload)||!Array.isArray(payload.data))return {status:"unavailable"};
- if(payload.data.some(row=>!record(row)||typeof row.id!=="string"||!row.id||typeof row.userlandUserId!=="string"||!row.userlandUserId))return {status:"unavailable"};
- if(payload.data.some(row=>row.userlandUserId!==session.user.id))return {status:"subject_mismatch"};
- const matches=payload.data.filter(row=>row.id===session.sessionId);
- if(matches.length===0)return {status:"not_reported"};
- if(matches.length!==1)return {status:"unavailable"};
- const row=matches[0];
+function sessionMethodEvidence(row){
  if(row.usedImpersonation!==false||row.impersonatorUserId||row.impersonatorEmail)return {status:"unknown"};
  if(Object.keys(authenticationFlags).some(k=>typeof row[k]!=="boolean"))return {status:"unknown"};
  const methods=Object.entries(authenticationFlags).filter(([key])=>row[key]).map(([,method])=>method);
- if(!methods.length)return {status:"unknown"};
- return {status:"reported",methods};
+ return methods.length?{status:"reported",methods}:{status:"unknown"};
+}
+function sessionFailure(status){
+ return {currentSession:{status},sessions:{status}};
+}
+// Reuse the same provider response for both the current session receipt and
+// the account-level overview. These are provider-reported sign-ins, not
+// registered devices, active remote connections, or a revocation target list.
+function projectSessions(session,payload){
+ if(!record(payload)||!Array.isArray(payload.data))return sessionFailure("unavailable");
+ if(payload.data.some(row=>!record(row)||typeof row.id!=="string"||!row.id||typeof row.userlandUserId!=="string"||!row.userlandUserId))return sessionFailure("unavailable");
+ if(payload.data.some(row=>row.userlandUserId!==session.user.id))return sessionFailure("subject_mismatch");
+ if(new Set(payload.data.map(row=>row.id)).size!==payload.data.length)return sessionFailure("unavailable");
+ const current=payload.data.find(row=>row.id===session.sessionId);
+ // No raw identifiers, device metadata, organization, precise activity or
+ // location information in the projection. Keep it capped for the UI.
+ const rows=payload.data.filter(row=>row!==current);
+ if(current)rows.unshift(current);
+ const items=rows.slice(0,20).map(row=>({current:row===current,...sessionMethodEvidence(row)}));
+ return {currentSession:current?sessionMethodEvidence(current):{status:"not_reported"},sessions:{status:"reported",count:rows.length,items,truncated:rows.length>items.length}};
 }
 async function readCurrentSession(session,request){
  try{
   const result=await requestSelf(session,request,sessionsEndpoint);
-  return result.status==="matched"?projectCurrentSession(session,result.payload):{status:result.status};
- }catch{return {status:"unavailable"};}
+  return result.status==="matched"?projectSessions(session,result.payload):sessionFailure(result.status);
+ }catch{return sessionFailure("unavailable");}
 }
 export async function checkAuthenticationMethods(session,binding,env=process.env,request=fetch){
  if(!profileServiceCheckEnabled(env))return {status:"disabled"};
@@ -182,16 +193,17 @@ export async function checkAuthenticationMethods(session,binding,env=process.env
  // The second endpoint is provider-defined self access without a subject
  // field; send the same bound token as the successfully matched profile.
  // No call if preflight failed, and no cross-user fallback or admin key.
- const [info,currentSession,password]=await Promise.all([
+ const [info,sessionEvidence,password]=await Promise.all([
   requestSelf(session,request,authenticationEndpoint).catch(()=>({status:"unavailable"})),
   readCurrentSession(session,request),
   checkPasswordContract(session,binding,env,request)
  ]);
+ const {currentSession,sessions}=sessionEvidence;
  if(password.status==="subject_mismatch"||currentSession.status==="subject_mismatch")return {status:"subject_mismatch"};
  const validInfo=info.status==="matched"&&record(info.payload?.data?.verificationMethods);
  const snapshot=projectAuthentication(profile.profile,validInfo?info.payload:null,password);
  const partial=!validInfo||Object.values(snapshot.social).includes("unknown")||[snapshot.otherSocial,snapshot.password,snapshot.passkey,snapshot.mfa].includes("unknown");
- return {status:"matched",securityStatus:validInfo?(partial?"partial":"reported"):info.status==="provider_rejected"?"provider_rejected":"unavailable",snapshot,currentSession,password};
+ return {status:"matched",securityStatus:validInfo?(partial?"partial":"reported"):info.status==="provider_rejected"?"provider_rejected":"unavailable",snapshot,currentSession,sessions,password};
 }
 
 // Recent authentication is not a new session authority. The SDK reads the

@@ -115,7 +115,7 @@ test("inventory uses current session and only fixed self reads, returns finite s
  };
  const result=await checkAuthenticationMethods(a,binding,env,request);
  assert.deepEqual(calls,["https://api.workos.com/_widgets/UserProfile/me","https://api.workos.com/_widgets/UserProfile/authentication-information","https://api.workos.com/_widgets/UserProfile/sessions","https://api.workos.com/client/graphql"]);
- assert.deepEqual(result,{status:"matched",securityStatus:"reported",snapshot:{social:{google:"linked",apple:"not_reported",github:"not_reported",microsoft:"not_reported"},otherSocial:"not_reported",password:"not_configured",passkey:"configured",mfa:"configured"},currentSession:{status:"reported",methods:["google"]},password:{status:"matched",emailVerified:true,passwordSet:false,passwordAuthEnabled:true}});
+ assert.deepEqual(result,{status:"matched",securityStatus:"reported",snapshot:{social:{google:"linked",apple:"not_reported",github:"not_reported",microsoft:"not_reported"},otherSocial:"not_reported",password:"not_configured",passkey:"configured",mfa:"configured"},currentSession:{status:"reported",methods:["google"]},sessions:{status:"reported",count:2,items:[{current:true,status:"reported",methods:["google"]},{current:false,status:"reported",methods:["password"]}],truncated:false},password:{status:"matched",emailVerified:true,passwordSet:false,passwordAuthEnabled:true}});
  assert.doesNotMatch(JSON.stringify(result),/private|provider-secret|user_a|passKeys|session_a|other-session/);
 });
 test("inventory rejects disabled/stale/foreign sessions and provider subject mismatch before second read",async()=>{
@@ -240,4 +240,21 @@ test("combined inventory uses public password source only; no fallback, mismatch
  const malformed=await check({data:{...passwordInfo.data,me:{...passwordInfo.data.me,passwordSet:"false"}}});
  assert.equal(malformed.snapshot.password,"unknown");
  assert.deepEqual(malformed.password,{status:"partial"});
+});
+
+test("session overview reuses existing read and projects only bounded method evidence",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env);
+ const check=async(data,status=200)=>checkAuthenticationMethods(a,binding,env,async(url)=>url.endsWith("/me")?response(selfProfile()):url.endsWith("/sessions")?response(data,status):url.endsWith("/graphql")?response(passwordInfo):response(authInfo));
+ const other={...currentRow,id:"other-secret",usedGoogleOauth:false,usedPasswordAuth:true};
+ const result=await check({data:[other,currentRow]});
+ assert.deepEqual(result.sessions,{status:"reported",count:2,items:[{current:true,status:"reported",methods:["google"]},{current:false,status:"reported",methods:["password"]}],truncated:false});
+ assert.doesNotMatch(JSON.stringify(result.sessions),/private|other-secret|session_a|user_a/);
+ const many=await check({data:[...Array.from({length:21},(_,i)=>({...other,id:"s_"+i})),currentRow]});
+ assert.equal(many.sessions.count,22);assert.equal(many.sessions.items.length,20);assert.equal(many.sessions.items[0].current,true);assert.equal(many.sessions.truncated,true);
+ assert.deepEqual((await check({data:[]})).sessions,{status:"reported",count:0,items:[],truncated:false});
+ assert.deepEqual((await check({data:[other]})).currentSession,{status:"not_reported"});
+ assert.deepEqual((await check({data:[other,other]})).sessions,{status:"unavailable"});
+ assert.deepEqual((await check({data:[{...other,usedImpersonation:true}]})).sessions.items,[{current:false,status:"unknown"}]);
+ assert.deepEqual((await check({},403)).sessions,{status:"provider_rejected"});
+ assert.deepEqual(await check({data:[{...other,userlandUserId:"user_b"}]}),{status:"subject_mismatch"});
 });
