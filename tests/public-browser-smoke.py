@@ -45,7 +45,7 @@ def check_page(page, url, width):
     page.keyboard.press("Enter")
     expect(page.get_by_role("main")).to_be_focused()
     expect(page.get_by_role("main")).to_be_in_viewport()
-    assert urlsplit(page.url).fragment == "main-content"
+    page.wait_for_url(url + "#main-content")
 
 def check_workspace(page, base):
     main = page.get_by_role("main")
@@ -59,7 +59,8 @@ def check_workspace(page, base):
     expect(main.locator(".workspace-project-list li")).to_have_count(5)
     expect(page.locator(".react-flow")).to_have_count(0)
     assert main.locator('a[href*="/hub/account"]').count() == 0
-    assert main.locator("input, form").count() == 0
+    expect(main.get_by_role("searchbox", name="Search public resources")).to_have_count(1)
+    assert main.locator("input:not([type=search]), form").count() == 0
     # The inner locator is evaluated relative to each tile, not the outer main.
     product = main.locator(".workspace-tile").filter(
         has=page.get_by_role("heading", name="Superior MI Browser Extension", exact=True)
@@ -67,6 +68,13 @@ def check_workspace(page, base):
     expect(product).to_have_count(1)
     # The canonical route is available from a normal link without graph interaction.
     expect(product).to_have_attribute("href", PROJECT)
+    sections = main.get_by_role("navigation", name="Workspace sections")
+    sections.get_by_role("link", name="Products", exact=True).click()
+    page.wait_for_url(base + PREFIX + "/#workspace-products")
+    expect(main.locator("#workspace-products")).to_be_focused()
+    page.go_back(wait_until="load")
+    page.wait_for_url(base + PREFIX + "/#main-content")
+    expect(main.get_by_role("heading", level=1)).to_have_text("Superior MI")
 
 def check_application_directory(page):
     main = page.get_by_role("main")
@@ -102,7 +110,42 @@ def check_content_layout(page, width, graph_first):
         link.click()
         expect(network).to_be_focused()
         expect(network).to_be_in_viewport()
-        assert urlsplit(page.url).fragment == "network-explorer"
+        page.wait_for_url(lambda url: urlsplit(url).fragment == "network-explorer")
+        previous = page.url
+        page.get_by_role("navigation", name="Primary navigation").get_by_role("link", name="Ecosystem", exact=True).click()
+        page.wait_for_url(lambda url: urlsplit(url).path == ECOSYSTEM)
+        expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Ecosystem")
+        page.go_back(wait_until="load")
+        page.wait_for_url(previous)
+        expect(page.get_by_role("link", name="Explore network", exact=True)).to_be_visible()
+
+def check_workspace_search(page, base):
+    search = page.get_by_role("searchbox", name="Search public resources")
+    page.keyboard.press("Control+k")
+    expect(search).to_be_focused()
+    search.fill("no-such-superior-mi-node")
+    expect(page.get_by_text("No matching public nodes.", exact=True)).to_be_visible()
+    expect(page.get_by_role("status")).to_contain_text("0 matching public nodes")
+    search.fill("Superior MI Browser Extension")
+    results = page.get_by_role("group", name="Search results")
+    button = results.get_by_role("button", name="product Extension building")
+    expect(button).to_be_visible()
+    expect(page.get_by_role("status")).to_contain_text("1 matching public nodes")
+    page.keyboard.press("Tab")
+    expect(button).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(search).to_be_focused()
+    expect(search).to_have_value("")
+    expect(results).to_have_count(0)
+    search.fill("Superior MI Browser Extension")
+    page.keyboard.press("Tab")
+    page.keyboard.press("Enter")
+    page.wait_for_url(base + PROJECT)
+    expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Browser Extension")
+    page.go_back(wait_until="load")
+    page.wait_for_url(base + PREFIX + "/#main-content")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI")
+    expect(page.get_by_role("searchbox", name="Search public resources")).to_be_visible()
 
 def check_search(page, base):
     page.goto(base + PREFIX + "/", wait_until="load")
@@ -149,6 +192,7 @@ def run(base):
                             check_page(page, base + route, width)
                             if route == PREFIX + "/":
                                 check_workspace(page, base)
+                                check_workspace_search(page, base)
                                 if width == 1280:
                                     check_search(page, base)
                             else:
