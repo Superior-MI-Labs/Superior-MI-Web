@@ -9,7 +9,7 @@ export const SITE_NODES = [
     title: "Superior MI",
     shortTitle: "Superior MI",
     summary:
-      "A technology and research ecosystem rooted in Upper Michigan.",
+      "A technology and research ecosystem rooted in Upper Michigan, developing the Superior MI website, Browser Extension and ChatGPT integration alongside independent research.",
     type: "landing",
     status: "active",
     visibility: "public",
