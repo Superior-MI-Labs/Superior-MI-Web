@@ -1,0 +1,2 @@
+# CI-only browser automation; not a runtime or deployment dependency.
+playwright==1.65.2

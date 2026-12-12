@@ -1,0 +1,95 @@
+"""Real browser acceptance for the built Hub's public pages only.
+
+No credentials, provider calls, storage export, sign-in actions or screenshots.
+Use the already-running loopback fixture from runtime-smoke.mjs.
+"""
+import sys
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+ROUTES = ("/", "/applications", "/account-help")
+WIDTHS = (320, 390, 1280)
+TOPICS = (
+    "access-title", "verify-title", "linking-title",
+    "social-title", "data-title", "support-title",
+)
+
+def check_layout(page, width, path):
+    assert page.evaluate("document.documentElement.clientWidth") == width
+    assert page.evaluate(
+        "document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"
+    ), f"horizontal overflow: {path} at {width}px"
+    expect(page.get_by_role("heading", level=1)).to_have_count(1)
+    expect(page.get_by_role("main")).to_have_count(1)
+    expect(page.get_by_role("navigation", name="Hub navigation")).to_be_visible()
+    assert page.locator("input, form").count() == 0, "public credential control"
+
+def check_skip(page):
+    skip = page.get_by_role("link", name="Skip to content")
+    page.keyboard.press("Tab")
+    expect(skip).to_be_focused()
+    expect(skip).to_be_in_viewport()
+    page.keyboard.press("Enter")
+    expect(page.locator("#main-content")).to_be_focused()
+
+def check_help(page):
+    topics = page.get_by_role("navigation", name="Help topics")
+    for topic in TOPICS:
+        link = topics.locator(f'a[href="#{topic}"]')
+        target = page.locator(f"#{topic}")
+        expect(link).to_have_count(1)
+        expect(target).to_have_count(1)
+        link.focus()
+        expect(link).to_be_focused()
+        page.keyboard.press("Enter")
+        assert urlsplit(page.url).fragment == topic, "help topic navigation failed"
+        expect(target).to_be_in_viewport()
+    page.get_by_role("link", name="Return to Hub", exact=True).click()
+    assert urlsplit(page.url).path == "/", "help return navigation failed"
+    expect(page.get_by_role("heading", level=1)).to_be_visible()
+
+def run(base):
+    parsed = urlsplit(base)
+    assert parsed.scheme == "http" and parsed.hostname == "127.0.0.1"
+    assert parsed.port and not parsed.username and not parsed.password
+    assert not parsed.path and not parsed.query and not parsed.fragment
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            for width in WIDTHS:
+                context = browser.new_context(
+                    viewport={"width": width, "height": 800},
+                    reduced_motion="reduce", service_workers="block",
+                )
+                # Do not follow external links or contact WorkOS. A clean
+                # context per viewport has no saved authentication state.
+                context.route(
+                    "**/*",
+                    lambda route: route.continue_()
+                    if route.request.url.startswith(base + "/")
+                    else route.abort(),
+                )
+                try:
+                    for path in ROUTES:
+                        page = context.new_page()
+                        page.set_default_timeout(5000)
+                        try:
+                            response = page.goto(base + path, wait_until="load")
+                            assert response and response.status == 200
+                            check_layout(page, width, path)
+                            check_skip(page)
+                            if path == "/account-help":
+                                check_help(page)
+                                check_layout(page, width, "/")
+                        finally:
+                            page.close()
+                finally:
+                    context.close()
+                print(f"PASS public Chromium layout and keyboard navigation at {width}px")
+        finally:
+            browser.close()
+
+if __name__ == "__main__":
+    assert len(sys.argv) == 2, "specify the running loopback Hub fixture origin"
+    run(sys.argv[1])
