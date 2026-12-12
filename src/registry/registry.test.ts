@@ -114,6 +114,27 @@ describe("SiteRegistry", () => {
     ).toThrow(/Duplicate site node id/);
   });
 
+  it("prevents public routes from revealing nonpublic ancestry", () => {
+    for (const visibility of ["authenticated", "internal", "private"] as const) {
+      const parent: SiteNodeDefinition = {
+        id: "ecosystem.restricted", parent: "ecosystem", slug: "restricted",
+        title: "Restricted fixture", shortTitle: "Restricted", summary: "Fixture.",
+        type: "utility", status: "planned", visibility,
+      };
+      const child: SiteNodeDefinition = {
+        id: parent.id + ".child", parent: parent.id, slug: "child",
+        title: "Child fixture", shortTitle: "Child", summary: "Fixture.",
+        type: "utility", status: "planned", visibility: "public",
+      };
+      expect(() => createSiteRegistry([...SITE_NODES, parent, child])).toThrow(/require public ancestors/);
+      expect(createSiteRegistry([...SITE_NODES, parent, { ...child, visibility }]).getRoute(child.id))
+        .toBe("/ecosystem/restricted/child");
+    }
+    for (const node of siteRegistry.nodes.filter(node => node.visibility === "public")) {
+      expect(siteRegistry.getAncestors(node.id).every(parent => parent.visibility === "public")).toBe(true);
+    }
+  });
+
   it("rejects missing parents", () => {
     const broken: SiteNodeDefinition = {
       id: "missing.child",
