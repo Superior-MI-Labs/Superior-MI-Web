@@ -56,6 +56,11 @@ jobs:
           test -f out/.nojekyll
           test -d out/_next
 
+      - name: Verify registry-derived public export boundary
+        env:
+          SMI_VERIFY_PUBLIC_EXPORT: "true"
+        run: npm test -- tests/public-export-visibility.test.ts
+
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.13'

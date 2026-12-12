@@ -69,10 +69,16 @@ export function createSiteRegistry(
       throw new Error(`Non-root site node ${node.id} requires a slug.`);
     }
 
-    if (!byId.has(node.parent)) {
+    const parent = byId.get(node.parent);
+    if (!parent) {
       throw new Error(
         `Site node ${node.id} references missing parent ${node.parent}.`,
       );
+    }
+
+    // Canonical public URLs and breadcrumbs expose every ancestor.
+    if (node.visibility === "public" && parent.visibility !== "public") {
+      throw new Error("Public site nodes require public ancestors.");
     }
 
     const expectedId = expectedNodeId(node, rootId);

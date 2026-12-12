@@ -91,3 +91,7 @@ Expected authoring surface:
 Do not add a dependency for a capability already provided cleanly by the selected stack.
 
 R0 should remain small enough for a future maintainer to understand without reconstructing a framework zoo.
+
+## Public route ancestry and export boundary
+
+Every public node must have only public ancestors: canonical routes and breadcrumbs disclose their lineage. Registry construction rejects an invalid public child beneath a nonpublic parent rather than silently exposing or relabeling the parent. This is a public presentation invariant, not an authentication or membership policy. The existing Pages build verifies registry-derived public routes and the absence of nonpublic route directories, node IDs and canonical route strings in the actual exported textual payloads. This is scoped regression evidence, not a guarantee that arbitrary public content contains no sensitive information.
