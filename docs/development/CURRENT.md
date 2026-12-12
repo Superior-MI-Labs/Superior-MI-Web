@@ -35,3 +35,5 @@ See [Hub Account Center roadmap](../../hub/docs/account-center-roadmap.md#accoun
 AC3b5c #41 merged 60c36a19cb733b1be8db67bb7b2adc4efb8f085a and consolidated password read. AC3b6 candidate implements a default-off disposable enrollment flow; exact provider write compatibility, live recent-authentication, challenge replay/quota and independent same-subject alternate sign-in are still qualification gates. No production activation, user credential or provider policy change.
 
 AC3b6 #42 is live at 026d30cf120ed57dc1c39c668b4c795e83570587; operator provisionally reports browser checklist success. Enrollment remains disabled and AC3b7 hardening remains outstanding. AC3c1 independently evolves read-only provider session visibility through the existing inventory action without new authority or requests.
+
+AC3c1 #43 merged 2e3f603ef27fcf89c6e3b61d8bb5cf7dd83837e2 after all three workflows passed. AC6a candidate adds account privacy/data transparency and support boundaries, without new data processing or lifecycle mutations. Independent credential security and live acceptance gates remain open.

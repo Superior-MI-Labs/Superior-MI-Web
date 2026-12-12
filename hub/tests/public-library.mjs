@@ -14,7 +14,7 @@ export async function checkPublicLibrary(request,{requireDedicated=false}={}){
   assert.ok(dedicated,"Hub home must link to canonical applications route");
   assert.ok(html.includes('href="#main-content"')&&html.includes('id="main-content"'),"missing keyboard skip target");
   for(const route of ["/sign-in","/sign-up","/account","/account-help"])assert.ok(html.includes('href="'+route+'"'),"missing entry route "+route);
-  assert.ok(!html.includes('id="profile"')&&!html.includes('id="security"')&&!html.includes("Check profile service")&&!html.includes("Check sign-in methods")&&!html.includes("Recent authentication")&&!html.includes("Account sessions")&&!html.includes("Check password configuration")&&!html.includes("Save name")&&!html.includes("Verify and create password"),"public home rendered private account sections");
+  assert.ok(!html.includes('id="profile"')&&!html.includes('id="security"')&&!html.includes("Check profile service")&&!html.includes("Check sign-in methods")&&!html.includes("Recent authentication")&&!html.includes("Account sessions")&&!html.includes('id="privacy"')&&!html.includes("Check password configuration")&&!html.includes("Save name")&&!html.includes("Verify and create password"),"public home rendered private account sections");
  }
  if(requireDedicated){
   const help=await request("/account-help");
@@ -27,6 +27,10 @@ export async function checkPublicLibrary(request,{requireDedicated=false}={}){
   assert.match(body,/Using another sign-in method/);
   assert.match(body,/do not automatically merge/);
   assert.ok(body.includes('id="linking-title"'),"missing identity-linking guidance target");
+  assert.ok(body.includes('id="data-title"'),"missing public lifecycle guidance target");
+  assert.match(body,/Self-service account export and deletion are not available/);
+  assert.match(body,/not a published production privacy policy/);
+  assert.ok(!body.includes('id="privacy"'),"help rendered protected privacy section");
   assert.ok(body.includes('href="/sign-in"'),"help must reuse existing hosted sign-in");
   assert.ok(!body.includes('id="profile"')&&!body.includes('id="security"'),"help rendered account sections");
  }
