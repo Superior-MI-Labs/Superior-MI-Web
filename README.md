@@ -20,7 +20,7 @@ Use Node.js 24 (the CI version), npm and Git.
 ~~~bash
 git clone https://github.com/Superior-MI-Labs/Superior-MI-Web.git
 cd Superior-MI-Web
-npm install
+npm ci
 npm run dev
 ~~~
 
@@ -42,4 +42,4 @@ Read AGENTS.md, ARCHITECTURE.md, INVARIANTS.md, docs/development/CURRENT.md, doc
 
 ## Design goal
 
-Superior MI should feel like a place to explore rather than a brochure site. Retain real routes, derived projections, accessible navigation, purposeful shared presentation and explicit boundaries with the owning applications. Do not interpret future services as available before their owners establish that state.
+Superior MI should feel like a public discovery environment rather than a brochure site. See [R1 experience direction](docs/architecture/WEB-EXPERIENCE-R1.md). Keep the existing graph as an exploration capability, real routes, derived projections, accessible navigation, purposeful shared presentation and explicit boundaries with the owning applications. Do not interpret future services as available before their owners establish that state.
