@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-WIDTHS = (320, 390, 1280)
+WIDTHS = (320, 390, 768, 1280)
 PREFIX = "/Superior-MI-Web"
 PROJECT = PREFIX + "/ecosystem/technologies/applications/browser-extension/"
 ECOSYSTEM = PREFIX + "/ecosystem/"
@@ -25,7 +25,16 @@ def check_page(page, url, width):
     assert response and response.status == 200, url
     expect(page.get_by_role("heading", level=1)).to_have_count(1)
     expect(page.get_by_role("main")).to_have_count(1)
-    expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
+    nav = page.get_by_role("navigation", name="Primary navigation")
+    expect(nav).to_be_visible()
+    for link in nav.get_by_role("link").all():
+        assert link.bounding_box()["height"] >= 44
+    header = page.get_by_role("banner")
+    expect(header.locator('[aria-current]')).to_have_count(1)
+    if urlsplit(url).path == PREFIX + "/":
+        expect(header.get_by_role("link", name="Superior MI", exact=True)).to_have_attribute("aria-current", "page")
+    elif urlsplit(url).path == PROJECT:
+        expect(nav.get_by_role("link", name="Ecosystem", exact=True)).to_have_attribute("aria-current", "location")
     assert page.evaluate("document.documentElement.clientWidth") == width
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), url
     skip = page.get_by_role("link", name="Skip to content", exact=True)
@@ -62,6 +71,9 @@ def check_search(page, base):
     page.goto(base + PREFIX + "/", wait_until="load")
     page.get_by_role("link", name="Explore ecosystem", exact=True).click()
     page.wait_for_url(base + ECOSYSTEM)
+    nav = page.get_by_role("navigation", name="Primary navigation")
+    ecosystem_link = nav.get_by_role("link", name="Ecosystem", exact=True)
+    expect(ecosystem_link).to_have_attribute("aria-current", "page")
     # Wait for the interactive graph before exercising client navigation.
     expect(page.locator(".react-flow__node").first).to_be_visible(timeout=15000)
     search = page.get_by_role("searchbox", name="Explore network")
@@ -76,9 +88,11 @@ def check_search(page, base):
     expect(button).to_be_focused()
     page.keyboard.press("Enter")
     page.wait_for_url(base + PROJECT)
+    expect(ecosystem_link).to_have_attribute("aria-current", "location")
     expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Browser Extension")
     page.go_back(wait_until="load")
     page.wait_for_url(base + ECOSYSTEM)
+    expect(ecosystem_link).to_have_attribute("aria-current", "page")
     expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Ecosystem")
 
 def run(base):
