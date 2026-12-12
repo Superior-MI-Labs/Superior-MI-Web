@@ -37,3 +37,5 @@ AC6a adds staging account data and lifecycle transparency through the existing a
 AC7a records the remaining release gates in the canonical roadmap and refines the existing account/help navigation. The staging release is not a production readiness or accessibility certification. Credential pilot activation remains blocked.
 
 AC7b reconciles the live policy-read result and shared public-route qualification. The existing runbook includes release and rollback evidence requirements; actual incident recovery and rollback exercises remain separate acceptance gates.
+
+AC7c adds a separate CI-only Python/Playwright browser test to the existing Hub staging qualification. It runs against the already-built loopback runtime and does not change production dependencies, authentication, hosting or provider configuration. See the live runbook for manual invocation and evidence limits.

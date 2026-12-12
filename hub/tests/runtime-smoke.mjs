@@ -40,6 +40,14 @@ try{
   assert.equal(post.status,405,"off-account progressive form must be denied: "+path);
  }
  console.log("PASS built action ingress isolation and reserved-header rejection");
+ // Exercise the actual built pages in a fresh browser only when the
+ // independent, test-only browser harness is explicitly installed.
+ if(process.env.SMI_HUB_BROWSER_SMOKE==="1"){
+  const browser=spawn("python",["tests/browser-smoke.py",base],{stdio:"inherit",timeout:120000});
+  const [code,signal]=await once(browser,"exit");
+  assert.equal(signal,null,"public browser smoke interrupted");
+  assert.equal(code,0,"public browser smoke failed");
+ }
 
 }finally{
  child.kill("SIGTERM");if(child.exitCode===null)await once(child,"exit");
