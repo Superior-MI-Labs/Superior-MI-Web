@@ -38,6 +38,12 @@ export async function checkPublicLibrary(request){
   assert.ok(help.includes('href="#'+id+'"'),"help topic missing link: "+id);
   assert.ok(help.includes('id="'+id+'"'),"help topic missing target: "+id);
  }
+ const recovery=await publicPage(request,"/sign-in-error");
+ assert.match(recovery,/Sign-in could not be completed/);
+ assert.match(recovery,/Do not share authentication codes, tokens or cookies/);
+ assert.ok(recovery.includes('href="/sign-in">Try again</a>'),"recovery retry destination changed");
+ assert.ok(recovery.includes('href="/account-help">Account access help</a>'),"recovery help destination changed");
+ assert.ok(recovery.includes('href="/">Return to Hub</a>'),"recovery home destination changed");
  const library=await publicPage(request,"/applications");
  assert.match(library,/Application library/);
  for(const slug of projectSlugs){
