@@ -13,6 +13,7 @@ export function SiteShell({ children }: SiteShellProps) {
 
   return (
     <div className="site-shell">
+      <a className="site-skip-link" href="#main-content">Skip to content</a>
       <header className="site-header">
         <Link className="brand" href="/">
           <span className="brand__mark" aria-hidden="true">
