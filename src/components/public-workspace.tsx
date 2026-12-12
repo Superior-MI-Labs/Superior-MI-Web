@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { siteRegistry } from "@/registry";
 import { getPublicApplicationGroups, PUBLIC_APPLICATIONS_ID } from "@/registry/public-projects";
+import { projectRegistryToGraph } from "@/graph/project-registry";
+import { projectPublicSearchEntries } from "@/discovery/public-search";
+import { PublicNodeSearch } from "./public-node-search";
 
 function publicNode(id: string) {
   const node = siteRegistry.requireNode(id);
@@ -17,6 +20,7 @@ export function PublicWorkspace() {
   const developers = publicNode("developers");
   const { products: development, research } = getPublicApplicationGroups(siteRegistry);
   const areas = siteRegistry.getChildren(root.id).filter(node => node.visibility === "public");
+  const searchEntries = projectPublicSearchEntries(projectRegistryToGraph(siteRegistry).nodes);
   return (
     <main className="public-workspace" id="main-content" tabIndex={-1}>
       <div className="workspace-layout">
@@ -43,6 +47,7 @@ export function PublicWorkspace() {
             <h1 id="workspace-title">{root.title}</h1>
             <p className="workspace-lead">Explore our technology, research and developer resources in one place.</p>
             <p className="workspace-detail">Built in Upper Michigan. Our website, browser extension and ChatGPT integration are the current product focus.</p>
+            <PublicNodeSearch entries={searchEntries} activeNodeId={root.id} surface="workspace" />
             <div className="workspace-actions">
               <Link className="workspace-action workspace-action--primary" href={siteRegistry.getRoute(products.id)}>Explore products</Link>
               <Link className="workspace-action" href={siteRegistry.getRoute(ecosystem.id)}>Explore ecosystem <span aria-hidden="true">↗</span></Link>

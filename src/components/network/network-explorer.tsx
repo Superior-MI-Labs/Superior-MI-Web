@@ -15,12 +15,12 @@ import {
 import {
   useEffect,
   useMemo,
-  useRef,
-  useState,
 } from "react";
 import { getFocusNodeIds } from "../../graph/focus";
 import type { PositionedSiteGraph } from "../../graph/layout";
-import { useActivateRoute } from "./use-activate-route";
+import { useActivateRoute } from "../use-activate-route";
+import { projectPublicSearchEntries } from "../../discovery/public-search";
+import { PublicNodeSearch } from "../public-node-search";
 
 interface NetworkNodeData extends Record<string, unknown> {
   readonly label: string;
@@ -115,9 +115,7 @@ export function NetworkExplorer({
   graph,
   activeNodeId,
 }: NetworkExplorerProps) {
-  const activateRoute = useActivateRoute();
-  const searchInput = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  const searchEntries = useMemo(() => projectPublicSearchEntries(graph.nodes), [graph.nodes]);
 
   const focusNodeIds = useMemo(
     () => getFocusNodeIds(graph, activeNodeId),
@@ -171,84 +169,9 @@ export function NetworkExplorer({
     [focused, graph.edges],
   );
 
-  const searchResults = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase();
-    if (!normalized) {
-      return [];
-    }
-
-    return graph.nodes
-      .filter((node) =>
-        [node.label, node.title, node.summary, node.type]
-          .join(" ")
-          .toLocaleLowerCase()
-          .includes(normalized),
-      )
-      .slice(0, 8);
-  }, [graph.nodes, query]);
-
-  useEffect(() => {
-    function focusSearch(event: KeyboardEvent) {
-      if (
-        event.key.toLocaleLowerCase() === "k" &&
-        (event.ctrlKey || event.metaKey)
-      ) {
-        event.preventDefault();
-        searchInput.current?.focus();
-      }
-    }
-
-    window.addEventListener("keydown", focusSearch);
-    return () => window.removeEventListener("keydown", focusSearch);
-  }, []);
-
   return (
     <div className="network-explorer" aria-label="Superior MI network explorer">
-      <div className="network-search">
-        <label className="network-search__label" htmlFor="network-search-input">
-          Explore network
-        </label>
-        <div className="network-search__input-row">
-          <input
-            id="network-search-input"
-            ref={searchInput}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search Superior MI"
-            autoComplete="off"
-          />
-          <kbd>⌘/Ctrl K</kbd>
-        </div>
-
-        <p className="sr-only" role="status">
-          {query.trim() ? `${searchResults.length} matching public nodes` : ""}
-        </p>
-        {query.trim() ? (
-          <div className="network-search__results" role="group" aria-label="Search results">
-            {searchResults.length > 0 ? (
-              searchResults.map((node) => (
-                <button
-                  key={node.id}
-                  type="button"
-                  aria-current={node.id === activeNodeId ? "page" : undefined}
-                  onClick={() => {
-                    setQuery("");
-                    searchInput.current?.focus();
-                    activateRoute(node.route);
-                  }}
-                >
-                  <span>{node.type}</span>
-                  <strong>{node.label}</strong>
-                  <small>{node.status}</small>
-                </button>
-              ))
-            ) : (
-              <p>No matching public nodes.</p>
-            )}
-          </div>
-        ) : null}
-      </div>
+      <PublicNodeSearch entries={searchEntries} activeNodeId={activeNodeId} surface="network" />
 
       <ReactFlow
         nodes={nodes}
