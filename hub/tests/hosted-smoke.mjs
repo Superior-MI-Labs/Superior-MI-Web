@@ -19,6 +19,7 @@ if(mode==="bootstrap"){
   assert.equal(r.headers.get("set-cookie"),null);
  }
 }else{
+ // Current deployed layout is established; no legacy landing exception.
  await checkPublicLibrary(path=>request(path));
  await checkEnabledBoundary((path,headers)=>request(path,15000,headers),{client:"client_01M8Q41EY46JE0E1ND3CW2JCVG",callback:origin+"/callback"},{recovery:true});
  console.log("PASS live fixed callback recovery and non-reflection");

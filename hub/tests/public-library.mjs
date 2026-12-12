@@ -1,59 +1,44 @@
-// Credential-free check shared by deployed and built-runtime smoke tests.
-// The previous staging release presented the same library on its home page.
+// Shared built and deployed public-page contract. No credentials or mutations.
 import assert from "node:assert/strict";
-
 const projectSlugs=["Superior-MI-Icon-Atlas","Atlas-Worlds","Backyard-Theorists","Interactive-Tabletop","Superior-MI-Studio","Browser-Extension","OpenAI-Plugin"];
-
-export async function checkPublicLibrary(request,{requireDedicated=false}={}){
- const home=await request("/");
- assert.equal(home.status,200);
- const html=await home.text();
+const privateMarkers=['id="profile"','id="security"','id="privacy"',"Check profile service","Check sign-in methods","Recent authentication","Account sessions","Check password configuration","Save name","Verify and create password"];
+async function publicPage(request,path){
+ const page=await request(path);
+ assert.equal(page.status,200,path);
+ assert.match(page.headers.get("cache-control")??"",/\bno-store\b/i,path+" cache policy");
+ assert.equal(page.headers.get("referrer-policy"),"no-referrer");
+ assert.equal(page.headers.get("x-content-type-options"),"nosniff");
+ assert.equal(page.headers.get("x-frame-options"),"DENY");
+ for(const directive of ["camera=()","microphone=()","geolocation=()"])assert.ok((page.headers.get("permissions-policy")??"").includes(directive),path+" permission policy");
+ assert.ok(!page.headers.getSetCookie().some(cookie=>/^wos-(?:session|auth-verifier(?:-[^=;]+)?)=[^;\s]+/i.test(cookie)&&!/(?:^|;)\s*max-age=0(?:;|$)/i.test(cookie)),path+" minted auth cookie");
+ const body=await page.text();
+ assert.match(body,/<html[^>]*\blang="en"/i);
+ const robots=body.match(/<meta\b[^>]*\bname="robots"[^>]*>/i)?.[0]??"";
+ assert.match(robots,/\bnoindex\b/i,path+" staging search exclusion");
+ assert.ok(body.includes('href="#main-content"')&&body.includes('id="main-content"'),path+" missing keyboard skip target");
+ assert.match(body,/Hub navigation/);
+ assert.ok(body.includes('href="/account"')&&body.includes('href="/account-help"'),path+" missing account/help navigation");
+ assert.ok(!privateMarkers.some(marker=>body.includes(marker)),path+" rendered protected account controls");
+ assert.ok(!/<input\b|<form\b/i.test(body),path+" public page rendered form");
+ return body;
+}
+export async function checkPublicLibrary(request){
+ const html=await publicPage(request,"/");
  assert.match(html,/Superior MI/);
- const dedicated=html.includes('href="/applications"');
- if(requireDedicated){
-  assert.ok(dedicated,"Hub home must link to canonical applications route");
-  assert.ok(html.includes('href="#main-content"')&&html.includes('id="main-content"'),"missing keyboard skip target");
-  for(const route of ["/sign-in","/sign-up","/account","/account-help"])assert.ok(html.includes('href="'+route+'"'),"missing entry route "+route);
-  assert.ok(!html.includes('id="profile"')&&!html.includes('id="security"')&&!html.includes("Check profile service")&&!html.includes("Check sign-in methods")&&!html.includes("Recent authentication")&&!html.includes("Account sessions")&&!html.includes('id="privacy"')&&!html.includes("Check password configuration")&&!html.includes("Save name")&&!html.includes("Verify and create password"),"public home rendered private account sections");
+ for(const route of ["/sign-in","/sign-up","/applications"])assert.ok(html.includes('href="'+route+'"'),"missing entry route "+route);
+ assert.ok(!html.includes("https://superior-mi-labs.github.io/Superior-MI-Icon-Atlas/"),"home duplicated application directory");
+ const help=await publicPage(request,"/account-help");
+ assert.match(help,/Account access help/);
+ assert.match(help,/Using another sign-in method/);
+ assert.match(help,/do not automatically merge/);
+ assert.match(help,/Self-service account export and deletion are not available/);
+ assert.match(help,/not a published production privacy policy/);
+ assert.ok(help.includes('href="/sign-in"'),"help must reuse hosted sign-in");
+ for(const id of ["access-title","verify-title","linking-title","social-title","data-title","support-title"]){
+  assert.ok(help.includes('href="#'+id+'"'),"help topic missing link: "+id);
+  assert.ok(help.includes('id="'+id+'"'),"help topic missing target: "+id);
  }
- if(requireDedicated){
-  const help=await request("/account-help");
-  assert.equal(help.status,200);
-  assert.match(help.headers.get("cache-control")??"",/no-store/i);
-  assert.equal(help.headers.get("referrer-policy"),"no-referrer");
-  assert.ok(!help.headers.getSetCookie().some(cookie=>/^wos-session=[^;\\s]+/.test(cookie)),"help minted session");
-  const body=await help.text();
-  assert.match(body,/Account access help/);
-  assert.match(body,/Using another sign-in method/);
-  assert.match(body,/do not automatically merge/);
-  assert.ok(body.includes('id="linking-title"'),"missing identity-linking guidance target");
-  assert.ok(body.includes('id="data-title"'),"missing public lifecycle guidance target");
-  assert.match(body,/Self-service account export and deletion are not available/);
-  assert.match(body,/not a published production privacy policy/);
-  assert.ok(!body.includes('id="privacy"'),"help rendered protected privacy section");
-  assert.ok(body.includes('href="/sign-in"'),"help must reuse existing hosted sign-in");
-  for(const id of ["access-title","verify-title","linking-title","social-title","data-title","support-title"]){
-   assert.ok(body.includes('href="#'+id+'"'),"help topic missing link: "+id);
-   assert.ok(body.includes('id="'+id+'"'),"help topic missing target: "+id);
-  }
-  assert.ok(body.includes('href="/account"'),"help must link back to account center");
-  assert.ok(!/<input\b|<form\b/i.test(body),"public help must not collect account inputs");
-  assert.ok(!body.includes('id="profile"')&&!body.includes('id="security"'),"help rendered account sections");
- }
- let library=html;
- if(dedicated){
-  assert.match(html,/Hub navigation/);
-  assert.ok(html.includes('href="/account"'),"account navigation missing");
-  assert.ok(!html.includes("https://superior-mi-labs.github.io/Superior-MI-Icon-Atlas/"),"home duplicated application directory");
-  const page=await request("/applications");
-  assert.equal(page.status,200);
-  assert.match(page.headers.get("cache-control")??"",/no-store/i);
-  assert.equal(page.headers.get("referrer-policy"),"no-referrer");
-  assert.ok(!page.headers.getSetCookie().some(cookie=>/^wos-session=[^;\s]+/.test(cookie)),"public library minted a session");
-  library=await page.text();
-  assert.match(library,/Hub navigation/);
-  assert.ok(library.includes('href="/account"'),"account navigation missing from library");
- }
+ const library=await publicPage(request,"/applications");
  assert.match(library,/Application library/);
  for(const slug of projectSlugs){
   assert.ok(library.includes("https://superior-mi-labs.github.io/"+slug+"/"),"missing public project destination "+slug);
@@ -61,5 +46,5 @@ export async function checkPublicLibrary(request,{requireDedicated=false}={}){
  }
  assert.ok(!library.includes("hub.account"),"nonpublic registry node in application directory");
  assert.ok(!library.includes("Your account"),"account profile returned in public library");
- console.log("PASS public application library ("+(dedicated?"dedicated route":"legacy home layout")+")");
+ console.log("PASS shared public landing, recovery/privacy help, application library, staging headers and navigation");
 }
