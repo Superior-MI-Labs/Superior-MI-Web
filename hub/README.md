@@ -39,3 +39,5 @@ AC7a records the remaining release gates in the canonical roadmap and refines th
 AC7b reconciles the live policy-read result and shared public-route qualification. The existing runbook includes release and rollback evidence requirements; actual incident recovery and rollback exercises remain separate acceptance gates.
 
 AC7c adds a separate CI-only Python/Playwright browser test to the existing Hub staging qualification. It runs against the already-built loopback runtime and does not change production dependencies, authentication, hosting or provider configuration. See the live runbook for manual invocation and evidence limits.
+
+AC6b records owner-specific lifecycle responsibilities and remaining functional acceptance in the existing roadmap. The provider AI response is preliminary, and no credential-path integration or activation is authorized. Current public and operator signed-in acceptance passed for the documented checks only; production privacy/support, retention, incident/rollback and remaining sensitive operations are release gates.
