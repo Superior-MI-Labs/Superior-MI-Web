@@ -60,3 +60,6 @@ When deployed, use Check sign-in methods in a controlled signed-in account. If m
 
 ## AC6a lifecycle transparency acceptance
 Confirm anonymous help contains general data/support guidance without personal account values or credential forms. In a signed-in account, verify Privacy & data navigation, correct description of data ownership and explicit unavailability of self-service export/deletion. Follow the help anchor and return to Account. Check mobile layout and keyboard focus. No data requests, deletions, credential changes or actual support fulfillment are part of this presentation test. Do not interpret this as production legal/privacy acceptance.
+
+## AC7a interface and evidence review
+Use a normal browser and narrow viewport (320 and 390 CSS pixels), desktop and keyboard navigation. Verify Account Help link and privacy anchor, each help topic target and return to account, no credential form on help, and no misleading device/integration capability. Exercise existing sign-out/recovery navigation only with controlled identities. Record exact release, finite status and any visual/keyboard defect, without account data. Anonymous markup tests do not qualify signed-in browser rendering or accessibility. The credential pilot remains disabled; do not attempt enrollment for this review.

@@ -33,3 +33,5 @@ The [Account Center 1.0 exit review](docs/account-center-roadmap.md#account-cent
 The AC3b6 disposable password enrollment candidate is disabled by default. Optional example variables select only an exact staging subject and short qualification window. Do not activate until the provider contract, abuse controls, A/B/recent-authentication and disposable test gates in the roadmap/runbook are satisfied. It does not enable email changes or broader credential administration.
 
 AC6a adds staging account data and lifecycle transparency through the existing account/help surfaces. It does not constitute a production privacy policy, support system or data export/deletion implementation. See the roadmap for owner-specific lifecycle gates.
+
+AC7a records the remaining release gates in the canonical roadmap and refines the existing account/help navigation. The staging release is not a production readiness or accessibility certification. Credential pilot activation remains blocked.
