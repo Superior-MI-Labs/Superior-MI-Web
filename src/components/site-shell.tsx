@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SiteHeader } from "./site-header";
 import type { ReactNode } from "react";
 import { siteRegistry } from "@/registry";
 
@@ -14,22 +14,13 @@ export function SiteShell({ children }: SiteShellProps) {
   return (
     <div className="site-shell">
       <a className="site-skip-link" href="#main-content">Skip to content</a>
-      <header className="site-header">
-        <Link className="brand" href="/">
-          <span className="brand__mark" aria-hidden="true">
-            SMI
-          </span>
-          <span>Superior MI</span>
-        </Link>
-
-        <nav className="site-nav" aria-label="Primary navigation">
-          {publicRootChildren.map((node) => (
-            <Link href={siteRegistry.getRoute(node.id)} key={node.id}>
-              {node.shortTitle}
-            </Link>
-          ))}
-        </nav>
-      </header>
+      <SiteHeader
+        homeRoute={siteRegistry.getRoute(siteRegistry.rootId)}
+        links={publicRootChildren.map((node) => ({
+          href: siteRegistry.getRoute(node.id),
+          label: node.shortTitle,
+        }))}
+      />
 
       {children}
 
