@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSiteRegistry } from "./registry";
 import { siteRegistry, SITE_NODES } from "./site-registry";
-import { getPublicProjects, publicProjectDestinations } from "./public-projects";
+import { getPublicApplicationGroups, getPublicProjects, PUBLIC_APPLICATIONS_ID, publicProjectDestinations } from "./public-projects";
 import type { SiteNodeDefinition } from "./types";
 
 describe("shared public application library", () => {
@@ -33,6 +33,31 @@ describe("shared public application library", () => {
     ]);
     expect(siteRegistry.requireNode("ecosystem.technologies.air").status).toBe("research");
     expect(siteRegistry.requireNode("hub").status).toBe("building");
+  });
+  it("groups the canonical public Applications children once, including ordinary pages", () => {
+    const fixture = (slug: string, type: SiteNodeDefinition["type"], status: SiteNodeDefinition["status"], visibility: SiteNodeDefinition["visibility"] = "public"): SiteNodeDefinition => ({
+      id: PUBLIC_APPLICATIONS_ID + "." + slug, parent: PUBLIC_APPLICATIONS_ID, slug,
+      title: slug, shortTitle: slug, summary: "Fixture", type, status, visibility,
+    });
+    const product = fixture("fixture-product", "product", "planned");
+    const research = fixture("fixture-research", "research", "active");
+    const prototype = fixture("fixture-prototype", "product", "research");
+    const other = fixture("fixture-guide", "developer", "building");
+    const hidden = fixture("fixture-private", "product", "active", "private");
+    const groups = getPublicApplicationGroups(siteRegistry);
+    expect(groups.products).toHaveLength(2);
+    expect(groups.research).toHaveLength(5);
+    expect(groups.other).toHaveLength(0);
+    const registry = createSiteRegistry([...SITE_NODES, product, research, prototype, other, hidden]);
+    const expanded = getPublicApplicationGroups(registry);
+    expect(expanded.products).toContain(product);
+    expect(expanded.research).toContain(research);
+    expect(expanded.research).toContain(prototype);
+    expect(expanded.other).toContain(other);
+    const ids = [...expanded.products, ...expanded.research, ...expanded.other].map(node => node.id);
+    expect(ids).not.toContain(hidden.id);
+    expect(ids).toHaveLength(new Set(ids).size);
+    expect(ids.sort()).toEqual(registry.getChildren(PUBLIC_APPLICATIONS_ID).filter(node => node.visibility === "public").map(node => node.id).sort());
   });
   it("includes a new ordinary public project without a second catalog", () => {
     const node: SiteNodeDefinition = {

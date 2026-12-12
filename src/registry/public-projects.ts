@@ -22,3 +22,21 @@ export function getPublicProjects(registry: SiteRegistry) {
     })] : [];
   }).sort((a, b) => a.title.localeCompare(b.title)));
 }
+
+// Presentation projection of the canonical Applications branch, including ordinary
+// public children without repository links. Maturity is not access authorization.
+export const PUBLIC_APPLICATIONS_ID = "ecosystem.technologies.applications";
+
+export function getPublicApplicationGroups(registry: SiteRegistry) {
+  const children = registry.getChildren(PUBLIC_APPLICATIONS_ID)
+    .filter(node => node.visibility === "public")
+    .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+  const research = children.filter(node => node.type === "research" || node.status === "research");
+  const products = children.filter(node => node.type === "product" && node.status !== "research");
+  const other = children.filter(node => node.type !== "research" && node.status !== "research" && node.type !== "product");
+  return Object.freeze({
+    products: Object.freeze(products),
+    research: Object.freeze(research),
+    other: Object.freeze(other),
+  });
+}
