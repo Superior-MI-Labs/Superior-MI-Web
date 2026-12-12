@@ -283,12 +283,17 @@ h1 {
   align-items: start;
 }
 
+.node-experience--content-first {
+  grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr);
+}
+
 .network-stage {
   position: sticky;
   top: var(--header-height);
   height: calc(100vh - var(--header-height));
   min-width: 0;
   overflow: hidden;
+  scroll-margin-top: calc(var(--header-height) + 8px);
   border-right: 1px solid var(--line);
   background:
     radial-gradient(circle at 50% 42%, rgba(65, 178, 218, 0.1), transparent 32rem),
@@ -301,8 +306,37 @@ h1 {
 
 .content-stage .node-page {
   width: min(100% - 42px, 760px);
-  padding: clamp(56px, 7vw, 92px) 0 110px;
+  padding: clamp(28px, 4vw, 56px) 0 48px;
 }
+
+.content-stage h1 {
+  font-size: clamp(2rem, 4.4vw, 3.8rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  margin-bottom: 16px;
+}
+
+.content-stage .node-page__section,
+.content-stage .placeholder-note { margin-top: 32px; }
+
+.node-experience--content-first .network-stage {
+  border-right: 0;
+  border-left: 1px solid var(--line);
+}
+
+.network-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+.node-network-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 16px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.node-network-link:hover { text-decoration: underline; }
 
 .network-explorer {
   width: 100%;
@@ -464,6 +498,13 @@ h1 {
     min-height: 420px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
+    scroll-margin-top: 12px;
+  }
+
+  .node-experience--content-first .network-stage {
+    border-left: 0;
+    border-bottom: 0;
+    border-top: 1px solid var(--line);
   }
 
   .content-stage .node-page {
