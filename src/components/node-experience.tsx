@@ -10,14 +10,22 @@ interface NodeExperienceProps {
 export async function NodeExperience({ node }: NodeExperienceProps) {
   const graph = await getPublicGraphLayout();
 
+  const graphFirst = node.id === "ecosystem";
+  const network = (
+    <section className="network-stage" id="network-explorer" aria-label="Explore Superior MI" tabIndex={-1}>
+      <NetworkExplorer graph={graph} activeNodeId={node.id} />
+    </section>
+  );
+  const content = (
+    <div className="content-stage">
+      <NodePage node={node} showNetworkLink={!graphFirst} />
+    </div>
+  );
+
   return (
-    <div className="node-experience">
-      <section className="network-stage" aria-label="Explore Superior MI">
-        <NetworkExplorer graph={graph} activeNodeId={node.id} />
-      </section>
-      <div className="content-stage">
-        <NodePage node={node} />
-      </div>
+    <div className={graphFirst ? "node-experience" : "node-experience node-experience--content-first"}>
+      {graphFirst ? network : content}
+      {graphFirst ? content : network}
     </div>
   );
 }

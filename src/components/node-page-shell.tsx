@@ -7,9 +7,10 @@ import { publicProjectDestinations } from "@/registry/public-projects";
 interface NodePageShellProps {
   node: SiteNodeDefinition;
   children?: ReactNode;
+  showNetworkLink?: boolean;
 }
 
-export function NodePageShell({ node, children }: NodePageShellProps) {
+export function NodePageShell({ node, children, showNetworkLink = false }: NodePageShellProps) {
   const breadcrumbs = siteRegistry.getBreadcrumbs(node.id);
   const connections = siteRegistry.getPublicConnections(node.id);
   const destinations = publicProjectDestinations(node);
@@ -37,6 +38,10 @@ export function NodePageShell({ node, children }: NodePageShellProps) {
           </div>
         ) : null}
       </section>
+
+      {showNetworkLink ? (
+        <a className="node-network-link" href="#network-explorer">Explore network <span aria-hidden="true">↗</span></a>
+      ) : null}
 
       {children}
 

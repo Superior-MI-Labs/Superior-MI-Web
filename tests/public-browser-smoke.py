@@ -67,6 +67,28 @@ def check_workspace(page, base):
     # The canonical route is available from a normal link without graph interaction.
     expect(product).to_have_attribute("href", PROJECT)
 
+def check_content_layout(page, width, graph_first):
+    experience = page.locator(".node-experience")
+    first = experience.locator(":scope > :first-child")
+    expect(first).to_have_class("network-stage" if graph_first else "content-stage")
+    main = page.get_by_role("main")
+    network = page.get_by_role("region", name="Explore Superior MI")
+    assert main.count() == network.count() == 1
+    page.evaluate("window.scrollTo(0, 0)")
+    content_box = experience.locator(".content-stage").bounding_box()
+    graph_box = network.bounding_box()
+    if width > 980:
+        assert (graph_box["x"] < content_box["x"]) == graph_first
+    else:
+        assert (graph_box["y"] < content_box["y"]) == graph_first
+    if not graph_first:
+        link = main.get_by_role("link", name="Explore network", exact=True)
+        expect(link).to_have_attribute("href", "#network-explorer")
+        link.click()
+        expect(network).to_be_focused()
+        expect(network).to_be_in_viewport()
+        assert urlsplit(page.url).fragment == "network-explorer"
+
 def check_search(page, base):
     page.goto(base + PREFIX + "/", wait_until="load")
     page.get_by_role("link", name="Explore ecosystem", exact=True).click()
@@ -105,7 +127,7 @@ def run(base):
                 context.route("**/*", lambda route: route.continue_()
                               if route.request.url.startswith(base + "/") else route.abort())
                 try:
-                    for route in (PREFIX + "/", PROJECT):
+                    for route in (PREFIX + "/", PROJECT, ECOSYSTEM):
                         page = context.new_page()
                         page.set_default_timeout(10000)
                         try:
@@ -114,6 +136,8 @@ def run(base):
                                 check_workspace(page, base)
                                 if width == 1280:
                                     check_search(page, base)
+                            else:
+                                check_content_layout(page, width, graph_first=route == ECOSYSTEM)
                         finally:
                             page.close()
                 finally:
