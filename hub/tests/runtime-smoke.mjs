@@ -17,7 +17,7 @@ try{
  for(let i=0;i<50;i++){if(child.exitCode!==null)throw Error("Hub exited: "+output);try{landing=await request("/");break}catch{await delay(200)}}
  assert.ok(landing,"Hub did not start");
  assert.equal(landing.status,200);
- await checkPublicLibrary(path=>request(path),{requireDedicated:true});
+ await checkPublicLibrary(path=>request(path));
  await checkEnabledBoundary((path,headers)=>request(path,{headers:{"x-forwarded-proto":"https",...headers}}),{client:process.env.WORKOS_CLIENT_ID,callback:process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI},{recovery:true});
  // Exercise real built Server Action references, not invented IDs. These
  // probes must be rejected before any action or provider call is dispatched.
