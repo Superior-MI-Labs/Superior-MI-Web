@@ -5,7 +5,7 @@ export function PublicAppLibrary(){
  const projects=getPublicProjects(siteRegistry);
  return <section aria-labelledby="public-apps-title">
   <h2 id="public-apps-title">Public projects ({projects.length})</h2>
-  <p>Explore public development projects. Opening a project does not share your account, connect a device, or grant access to private data.</p>
+  <p>Explore flagship products in development and research prototypes. Research projects are experimental, not production-ready services. Opening a project does not share your account, connect a device, or grant access to private data.</p>
   <ul className="app-library">{projects.map(project=><li className="panel" key={project.id}>
    <h3>{project.title} <small>{project.status}</small></h3>
    <p>{project.summary}</p>
