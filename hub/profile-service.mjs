@@ -1,6 +1,6 @@
 // Staging-only, server-side self-service. The session must
 // already have been independently verified by AuthKit on this request.
-import {createHash} from "node:crypto";
+import {createHash,createHmac,timingSafeEqual} from "node:crypto";
 import {assertHubSessionBinding} from "./session-binding.mjs";
 const origin="https://superior-mi-hub.onrender.com";
 const endpoint="https://api.workos.com/_widgets/UserProfile/me";
@@ -26,12 +26,13 @@ async function readProfile(response){
 }
 // Private transport for fixed provider-owned self-service endpoints.
 // No HTTP caller supplies URL, operation, headers, account ID or token.
-async function requestProviderJson(session,request,target,{body,writing=false}={}){
+async function requestProviderJson(session,request,target,{body,writing=false,method,expectedStatus=200,elevatedToken}={}){
  const posting=body!==undefined;
  const headers={Authorization:"Bearer "+session.accessToken,Accept:"application/json"};
  if(posting)headers["Content-Type"]="application/json";
- const r=await request(target,{method:posting?"POST":"GET",headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000),...(posting?{body:JSON.stringify(body)}:{})});
- if(r.status!==200){
+ if(elevatedToken!==undefined)headers["x-elevated-access-token"]=elevatedToken;
+ const r=await request(target,{method:method??(posting?"POST":"GET"),headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000),...(posting?{body:JSON.stringify(body)}:{})});
+ if(r.status!==expectedStatus){
   void r.body?.cancel().catch(()=>{});
   return {status:r.status===401||r.status===403?"provider_rejected":writing?"write_uncertain":"unavailable"};
  }
@@ -256,4 +257,120 @@ export async function checkPasswordContract(session,binding,env=process.env,requ
  // Provider-reported facts are not permission to enroll, or evidence of
  // a usable recovery credential. Elevated verification is not performed.
  return {status:"matched",emailVerified:me.emailVerified,passwordSet:me.passwordSet,passwordAuthEnabled:settings.passwordAuthEnabled};
+}
+
+
+// Disposable-account pilot. This is not a credential authority: WorkOS owns
+// email delivery, verification, elevated proof, policy and password storage.
+// The signed challenge cookie only correlates two Hub requests. It contains
+// no password, email, user ID, OTP, session token or elevated token.
+const pilotRoot="https://api.workos.com/_widgets/UserProfile/";
+const challengeLifetime=300_000;
+const pilotMaxWindow=7_200_000;
+const challengePattern=/^[A-Za-z0-9_-]{1,256}$/;
+export const passwordPilotCookie="__Secure-smi-password-challenge";
+function pilotDeadline(env,now){
+ const raw=env.SMI_HUB_PASSWORD_PILOT_UNTIL;
+ if(typeof raw!=="string")return null;
+ const expiry=Date.parse(raw);
+ if(!Number.isFinite(expiry)||!Number.isFinite(now)||new Date(expiry).toISOString()!==raw||expiry<=now||expiry-now>pilotMaxWindow)return null;
+ return expiry;
+}
+export function passwordPilotBinding(session,env=process.env,now=Date.now()){
+ if(!profileServiceCheckEnabled(env)||env.SMI_HUB_PASSWORD_PILOT!=="enabled"||!/^user_[A-Za-z0-9]{1,128}$/.test(env.SMI_HUB_PASSWORD_PILOT_SUBJECT??"")||session?.user?.id!==env.SMI_HUB_PASSWORD_PILOT_SUBJECT||typeof env.WORKOS_COOKIE_PASSWORD!=="string"||env.WORKOS_COOKIE_PASSWORD.length<32)return null;
+ const expiry=pilotDeadline(env,now);
+ if(expiry===null)return null;
+ return sessionCorrelation(session,env,"hub-password-pilot-v1",[expiry]);
+}
+function challengeMac(payload,env){
+ return createHmac("sha256",env.WORKOS_COOKIE_PASSWORD).update("smi-hub-password-challenge-v1\0"+payload).digest("hex");
+}
+function issueChallenge(challenge,binding,env,now){
+ const expiresAt=Math.min(now+challengeLifetime,pilotDeadline(env,now)??now);
+ const payload=Buffer.from(JSON.stringify({challenge,binding,expiresAt}),"utf8").toString("base64url");
+ return payload+"."+challengeMac(payload,env);
+}
+function readChallenge(value,binding,env,now){
+ try{
+  if(typeof value!=="string"||value.length>1500)return null;
+  const parts=value.split(".");
+  if(parts.length!==2||!/^[A-Za-z0-9_-]+$/.test(parts[0])||!/^[a-f0-9]{64}$/.test(parts[1]))return null;
+  if(!timingSafeEqual(Buffer.from(parts[1],"hex"),Buffer.from(challengeMac(parts[0],env),"hex")))return null;
+  const decoded=JSON.parse(Buffer.from(parts[0],"base64url").toString("utf8"));
+  if(!record(decoded)||decoded.binding!==binding||typeof decoded.challenge!=="string"||!challengePattern.test(decoded.challenge)||!Number.isSafeInteger(decoded.expiresAt)||decoded.expiresAt<=now||decoded.expiresAt>now+challengeLifetime||decoded.expiresAt>(pilotDeadline(env,now)??0))return null;
+  return decoded;
+ }catch{return null;}
+}
+async function pilotPreflight(session,binding,checkRecentAuth,env,request,now){
+ const expected=passwordPilotBinding(session,env,now());
+ if(!expected)return "disabled";
+ if(binding!==expected)return "stale_form";
+ const readBinding=authenticationCheckBinding(session,env);
+ if(await recentAuthenticationStatus(session,readBinding,checkRecentAuth,env,now)!=="recent")return "reauthenticate";
+ const config=await checkPasswordContract(session,readBinding,env,request);
+ if(config.status!=="matched")return config.status==="subject_mismatch"?"subject_mismatch":"unavailable";
+ if(config.passwordSet)return "already_configured";
+ if(!config.emailVerified||!config.passwordAuthEnabled)return "not_eligible";
+ return "ready";
+}
+// Only called by the protected account action. Never serialize challengeCookie
+// into an action result; set the host-only HttpOnly cookie instead.
+export async function beginPasswordPilot(session,binding,existingCookie,checkRecentAuth,env=process.env,request=fetch,now=Date.now){
+ const expected=passwordPilotBinding(session,env,now());
+ if(!expected)return {status:"disabled"};
+ if(binding!==expected)return {status:"stale_form"};
+ if(readChallenge(existingCookie,binding,env,now()))return {status:"challenge_pending"};
+ const ready=await pilotPreflight(session,binding,checkRecentAuth,env,request,now);
+ if(ready!=="ready")return {status:ready};
+ if(passwordPilotBinding(session,env,now())!==binding)return {status:"disabled"};
+ try{
+  const result=await requestProviderJson(session,request,pilotRoot+"send-verification",{method:"POST",writing:true});
+  if(result.status!=="matched")return {status:result.status==="provider_rejected"?"provider_rejected":"send_uncertain"};
+  const challenge=result.payload?.authenticationChallenge;
+  if(result.payload?.type!=="EmailVerification"||typeof challenge!=="string"||!challengePattern.test(challenge)||passwordPilotBinding(session,env,now())!==binding)return {status:"send_uncertain"};
+  return {status:"challenge_sent",challengeCookie:issueChallenge(challenge,binding,env,now())};
+ }catch{return {status:"send_uncertain"};}
+}
+function enrollmentInput(form){
+ if(!(form instanceof FormData))return null;
+ const get=key=>{const values=form.getAll(key);return values.length===1&&typeof values[0]==="string"?values[0]:null;};
+ const code=get("code"),password=get("password"),confirm=get("confirm");
+ // Provider owns code and password policy. Local limits only constrain shape
+ // and request size; preserve password bytes exactly (no trim/normalization).
+ if(typeof code!=="string"||!/^[A-Za-z0-9]{1,64}$/.test(code.trim())||typeof password!=="string"||!password||Buffer.byteLength(password,"utf8")>1024||password!==confirm)return null;
+ return {code:code.trim(),password};
+}
+export async function completePasswordPilot(session,binding,challengeCookie,form,checkRecentAuth,env=process.env,request=fetch,now=Date.now){
+ const expected=passwordPilotBinding(session,env,now());
+ if(!expected)return "disabled";
+ if(binding!==expected)return "stale_form";
+ const challenge=readChallenge(challengeCookie,binding,env,now());
+ if(!challenge)return "challenge_required";
+ const input=enrollmentInput(form);
+ if(!input)return "invalid_input";
+ const ready=await pilotPreflight(session,binding,checkRecentAuth,env,request,now);
+ if(ready!=="ready")return ready;
+ if(!readChallenge(challengeCookie,binding,env,now())||passwordPilotBinding(session,env,now())!==binding)return "challenge_required";
+ let proof;
+ try{
+  const verified=await requestProviderJson(session,request,pilotRoot+"verify",{body:{code:input.code,authenticationChallengeId:challenge.challenge},writing:true});
+  if(verified.status!=="matched")return verified.status==="provider_rejected"?"verification_rejected":"verification_uncertain";
+  proof=verified.payload;
+ }catch{return "verification_uncertain";}
+ const expiresAt=typeof proof?.expiresAt==="string"?Date.parse(proof.expiresAt):NaN;
+ const token=proof?.elevatedAccessToken;
+ const current=now();
+ if(typeof token!=="string"||!/^[\x21-\x7e]{1,8192}$/.test(token)||!Number.isFinite(expiresAt)||expiresAt<=current||expiresAt-current>605_000)return "verification_uncertain";
+ // Never persist/return the elevated bearer. Recheck admission after the
+ // network hop, then use it immediately for the password-only operation.
+ if(passwordPilotBinding(session,env,current)!==binding||!readChallenge(challengeCookie,binding,env,current)||await recentAuthenticationStatus(session,authenticationCheckBinding(session,env),checkRecentAuth,env,now)!=="recent")return "reauthenticate";
+ const admittedAt=now();
+ if(passwordPilotBinding(session,env,admittedAt)!==binding||!readChallenge(challengeCookie,binding,env,admittedAt)||expiresAt<=admittedAt)return "reauthenticate";
+ try{
+  const created=await requestProviderJson(session,request,pilotRoot+"create-password",{body:{password:input.password},writing:true,expectedStatus:201,elevatedToken:token});
+  if(created.status!=="matched")return created.status==="provider_rejected"?"write_rejected":"write_uncertain";
+  if(created.payload?.success!==true)return "write_uncertain";
+ }catch{return "write_uncertain";}
+ const receipt=await checkPasswordContract(session,authenticationCheckBinding(session,env),env,request);
+ return receipt.status==="matched"&&receipt.passwordSet===true?"created":"created_check_needed";
 }
