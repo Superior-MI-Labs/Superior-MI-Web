@@ -110,12 +110,12 @@ test("inventory uses current session and only fixed self reads, returns finite s
  assert.ok(binding);assert.equal(profileEditingEnabled(env),false);
  const request=async(url,opts)=>{
   calls.push(url);assert.equal(opts.method,url.endsWith("/graphql")?"POST":"GET");assert.equal(opts.headers.Authorization,"Bearer "+a.accessToken);assert.equal(opts.redirect,"error");assert.equal(opts.cache,"no-store");
-  if(url.endsWith("/graphql")){assert.equal(JSON.parse(opts.body).operationName,"HubPasswordContract");return response(passwordInfo);}
+  if(url.endsWith("/graphql")){assert.deepEqual(JSON.parse(opts.body),{query:"query HubSecurityInventory { me { id emailVerified passwordSet } authenticationSettings { passwordAuthEnabled mfaEnabled mfaRequired passkeyAuthEnabled } }",operationName:"HubSecurityInventory"});return response(passwordInfo);}
   assert.equal(opts.body,undefined);return response(url.endsWith("/me")?selfProfile():url.endsWith("/sessions")?sessionInfo:authInfo);
  };
  const result=await checkAuthenticationMethods(a,binding,env,request);
  assert.deepEqual(calls,["https://api.workos.com/_widgets/UserProfile/me","https://api.workos.com/_widgets/UserProfile/authentication-information","https://api.workos.com/_widgets/UserProfile/sessions","https://api.workos.com/client/graphql"]);
- assert.deepEqual(result,{status:"matched",securityStatus:"reported",snapshot:{social:{google:"linked",apple:"not_reported",github:"not_reported",microsoft:"not_reported"},otherSocial:"not_reported",password:"not_configured",passkey:"configured",mfa:"configured"},currentSession:{status:"reported",methods:["google"]},sessions:{status:"reported",count:2,items:[{current:true,status:"reported",methods:["google"]},{current:false,status:"reported",methods:["password"]}],truncated:false},password:{status:"matched",emailVerified:true,passwordSet:false,passwordAuthEnabled:true}});
+ assert.deepEqual(result,{status:"matched",securityStatus:"reported",snapshot:{social:{google:"linked",apple:"not_reported",github:"not_reported",microsoft:"not_reported"},otherSocial:"not_reported",password:"not_configured",passkey:"configured",mfa:"configured"},currentSession:{status:"reported",methods:["google"]},sessions:{status:"reported",count:2,items:[{current:true,status:"reported",methods:["google"]},{current:false,status:"reported",methods:["password"]}],truncated:false},password:{status:"matched",emailVerified:true,passwordSet:false,passwordAuthEnabled:true,factorPolicy:{mfaEnabled:"unknown",mfaRequired:"unknown",passkeyEnabled:"unknown"}}});
  assert.doesNotMatch(JSON.stringify(result),/private|provider-secret|user_a|passKeys|session_a|other-session/);
 });
 test("inventory rejects disabled/stale/foreign sessions and provider subject mismatch before second read",async()=>{
@@ -257,4 +257,17 @@ test("session overview reuses existing read and projects only bounded method evi
  assert.deepEqual((await check({data:[{...other,usedImpersonation:true}]})).sessions.items,[{current:false,status:"unknown"}]);
  assert.deepEqual((await check({},403)).sessions,{status:"provider_rejected"});
  assert.deepEqual(await check({data:[{...other,userlandUserId:"user_b"}]}),{status:"subject_mismatch"});
+});
+
+test("environment factor policy is projected independently of personal enrollment",async()=>{
+ const a=editSession(),binding=authenticationCheckBinding(a,env);
+ const check=async(settings)=>checkAuthenticationMethods(a,binding,env,async(url)=>url.endsWith("/me")?response(selfProfile()):url.endsWith("/sessions")?response(sessionInfo):url.endsWith("/graphql")?response({data:{me:passwordInfo.data.me,authenticationSettings:settings}}):response(authInfo));
+ const known=await check({passwordAuthEnabled:true,mfaEnabled:false,mfaRequired:false,passkeyAuthEnabled:true,extra:"private"});
+ assert.deepEqual(known.password.factorPolicy,{mfaEnabled:"no",mfaRequired:"no",passkeyEnabled:"yes"});
+ assert.equal(known.snapshot.mfa,"configured");assert.equal(known.snapshot.passkey,"configured");
+ assert.doesNotMatch(JSON.stringify(known.password),/private/);
+ const partial=await check({passwordAuthEnabled:true,mfaEnabled:"false",mfaRequired:null,passkeyAuthEnabled:false});
+ assert.deepEqual(partial.password.factorPolicy,{mfaEnabled:"unknown",mfaRequired:"unknown",passkeyEnabled:"no"});
+ const denied=await check({mfaEnabled:true,mfaRequired:true,passkeyAuthEnabled:true});
+ assert.deepEqual(denied.password,{status:"partial"});
 });

@@ -39,3 +39,5 @@ AC3b6 #42 is live at 026d30cf120ed57dc1c39c668b4c795e83570587; operator provisio
 AC3c1 #43 merged 2e3f603ef27fcf89c6e3b61d8bb5cf7dd83837e2 after all three workflows passed. AC6a candidate adds account privacy/data transparency and support boundaries, without new data processing or lifecycle mutations. Independent credential security and live acceptance gates remain open.
 
 AC6a #44 merged ecf367f6b23c1e711c58bfd91a4e7bb93d345794 after three successful workflows. AC7a candidate refines existing navigation and explicit release-evidence gates. Do not expand product scope while credential security, independent account isolation/revocation and owner-specific lifecycle acceptance remain unresolved.
+
+AC7a #45 merged 9ca26343994f5a0b73276bd08f927f2514db7edd after all three workflows passed. AC3c2 candidate adds read-only provider factor-policy information to the existing inventory, and documents maintained WorkOS widget alternatives. No credential activation, browser token delivery, provider setting or new dependency. AC4 remains blocked on the separately owned Platform enrollment contract; AC3b7 remains unresolved.

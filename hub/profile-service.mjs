@@ -8,6 +8,7 @@ const authenticationEndpoint="https://api.workos.com/_widgets/UserProfile/authen
 const sessionsEndpoint="https://api.workos.com/_widgets/UserProfile/sessions";
 const widgetsEndpoint="https://api.workos.com/client/graphql";
 const passwordContractQuery="query HubPasswordContract { me { id emailVerified passwordSet } authenticationSettings { passwordAuthEnabled } }";
+const inventorySettingsQuery="query HubSecurityInventory { me { id emailVerified passwordSet } authenticationSettings { passwordAuthEnabled mfaEnabled mfaRequired passkeyAuthEnabled } }";
 const maxBytes=32*1024;
 export function profileServiceCheckEnabled(env=process.env){
  return env.SMI_HUB_AUTH==="enabled"&&env.RENDER_EXTERNAL_URL===origin&&env.NEXT_PUBLIC_WORKOS_REDIRECT_URI===origin+"/callback";
@@ -196,7 +197,7 @@ export async function checkAuthenticationMethods(session,binding,env=process.env
  const [info,sessionEvidence,password]=await Promise.all([
   requestSelf(session,request,authenticationEndpoint).catch(()=>({status:"unavailable"})),
   readCurrentSession(session,request),
-  checkPasswordContract(session,binding,env,request)
+  readSecurityInventorySettings(session,binding,env,request)
  ]);
  const {currentSession,sessions}=sessionEvidence;
  if(password.status==="subject_mismatch"||currentSession.status==="subject_mismatch")return {status:"subject_mismatch"};
@@ -250,11 +251,17 @@ export async function prepareFreshSignIn(session,binding,getSignInUrl,env=proces
  * forwarding, credentials, target subject, or response payload reaches UI.
  */
 export async function checkPasswordContract(session,binding,env=process.env,request=fetch){
+ return readPasswordSettings(session,binding,env,request,false);
+}
+async function readSecurityInventorySettings(session,binding,env,request){
+ return readPasswordSettings(session,binding,env,request,true);
+}
+async function readPasswordSettings(session,binding,env,request,includeFactorPolicy){
  const status=checkSessionCorrelation(session,binding,env);
  if(status!=="matched")return {status};
  let result;
  try{
-  result=await requestProviderJson(session,request,widgetsEndpoint,{body:{query:passwordContractQuery,operationName:"HubPasswordContract"}});
+  result=await requestProviderJson(session,request,widgetsEndpoint,{body:includeFactorPolicy?{query:inventorySettingsQuery,operationName:"HubSecurityInventory"}:{query:passwordContractQuery,operationName:"HubPasswordContract"}});
  }catch{return {status:"unavailable"};}
  if(result.status!=="matched")return {status:result.status};
  const payload=result.payload;
@@ -268,7 +275,10 @@ export async function checkPasswordContract(session,binding,env=process.env,requ
  if(typeof me.emailVerified!=="boolean"||typeof me.passwordSet!=="boolean"||!record(settings)||typeof settings.passwordAuthEnabled!=="boolean")return {status:"partial"};
  // Provider-reported facts are not permission to enroll, or evidence of
  // a usable recovery credential. Elevated verification is not performed.
- return {status:"matched",emailVerified:me.emailVerified,passwordSet:me.passwordSet,passwordAuthEnabled:settings.passwordAuthEnabled};
+ const password={status:"matched",emailVerified:me.emailVerified,passwordSet:me.passwordSet,passwordAuthEnabled:settings.passwordAuthEnabled};
+ if(!includeFactorPolicy)return password;
+ const policyValue=key=>typeof settings[key]==="boolean"?(settings[key]?"yes":"no"):"unknown";
+ return {...password,factorPolicy:{mfaEnabled:policyValue("mfaEnabled"),mfaRequired:policyValue("mfaRequired"),passkeyEnabled:policyValue("passkeyAuthEnabled")}};
 }
 
 
