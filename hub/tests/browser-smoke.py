@@ -46,10 +46,16 @@ def check_help(page):
         assert urlsplit(page.url).fragment == topic, "help topic navigation failed"
         expect(target).to_be_in_viewport()
     page.get_by_role("link", name="Return to Hub", exact=True).click()
+    page.wait_for_url("**/", wait_until="load")
     assert urlsplit(page.url).path == "/", "help return navigation failed"
     expect(page.get_by_role("heading", level=1)).to_be_visible()
 
 def check_recovery(page, width):
+    # The preceding keyboard skip test adds a same-page fragment to history.
+    # Back must restore that actual entry, not a fabricated bare route URL.
+    recovery_url = page.url
+    assert urlsplit(recovery_url).path == "/sign-in-error"
+    assert urlsplit(recovery_url).fragment in ("", "main-content")
     expect(page.get_by_role("heading", name="Sign-in could not be completed")).to_be_visible()
     expect(page.get_by_role("link", name="Try again", exact=True)).to_have_attribute("href", "/sign-in")
     # Follow only local public help/return routes, never initiate provider sign-in.
@@ -62,8 +68,9 @@ def check_recovery(page, width):
     check_layout(page, width, "/account-help")
     expect(page.get_by_role("heading", name="Account access help")).to_be_visible()
     page.go_back(wait_until="load")
-    page.wait_for_url("**/sign-in-error", wait_until="load")
-    assert urlsplit(page.url).path == "/sign-in-error"
+    page.wait_for_url(recovery_url, wait_until="load")
+    assert page.url == recovery_url
+    expect(page.get_by_role("heading", name="Sign-in could not be completed")).to_be_visible()
     check_layout(page, width, "/sign-in-error")
     link = page.get_by_role("link", name="Return to Hub", exact=True)
     link.focus()
