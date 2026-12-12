@@ -15,7 +15,7 @@ export function NodePageShell({ node, children }: NodePageShellProps) {
   const destinations = publicProjectDestinations(node);
 
   return (
-    <main className="node-page">
+    <main className="node-page" id="main-content" tabIndex={-1}>
       <nav className="breadcrumbs" aria-label="Breadcrumb">
         {breadcrumbs.map((crumb, index) => (
           <span className="breadcrumbs__item" key={crumb.id}>

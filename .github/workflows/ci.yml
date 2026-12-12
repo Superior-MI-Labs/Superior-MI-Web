@@ -53,6 +53,14 @@ jobs:
           test -f out/.nojekyll
           test -d out/_next
 
+      - name: Install existing pinned browser qualification dependency
+        run: |
+          python -m pip install -r hub/tests/browser-requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Verify exported site with Chromium
+        run: python tests/public-browser-smoke.py
+
       - name: Record artifact revision
         run: |
           printf '%s\n' "$GITHUB_SHA" > out/release-commit.txt

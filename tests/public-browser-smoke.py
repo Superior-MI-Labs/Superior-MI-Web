@@ -1,0 +1,97 @@
+"""Public static-export acceptance using the actual Pages base path.
+
+Test only a local, built export. No credentials, provider calls or external links.
+"""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+WIDTHS = (320, 390, 1280)
+PREFIX = "/Superior-MI-Web"
+PROJECT = PREFIX + "/ecosystem/technologies/applications/browser-extension/"
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+def check_page(page, url, width):
+    response = page.goto(url, wait_until="load")
+    assert response and response.status == 200, url
+    expect(page.get_by_role("heading", level=1)).to_have_count(1)
+    expect(page.get_by_role("main")).to_have_count(1)
+    expect(page.get_by_role("navigation", name="Primary navigation")).to_be_visible()
+    assert page.evaluate("document.documentElement.clientWidth") == width
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), url
+    skip = page.get_by_role("link", name="Skip to content", exact=True)
+    page.keyboard.press("Tab")
+    expect(skip).to_be_focused()
+    expect(skip).to_be_in_viewport()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("main")).to_be_focused()
+    expect(page.get_by_role("main")).to_be_in_viewport()
+    assert urlsplit(page.url).fragment == "main-content"
+
+def check_search(page, base):
+    page.goto(base + PREFIX + "/", wait_until="load")
+    # Wait for the interactive graph before exercising client navigation.
+    expect(page.locator(".react-flow__node").first).to_be_visible(timeout=15000)
+    search = page.get_by_role("searchbox", name="Explore network")
+    page.keyboard.press("Control+k")
+    expect(search).to_be_focused()
+    search.fill("Superior MI Browser Extension")
+    results = page.get_by_role("group", name="Search results")
+    button = results.get_by_role("button", name="product Extension building")
+    expect(button).to_be_visible()
+    expect(page.get_by_role("status")).to_contain_text("matching public nodes")
+    page.keyboard.press("Tab")
+    expect(button).to_be_focused()
+    page.keyboard.press("Enter")
+    page.wait_for_url(base + PROJECT)
+    expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Browser Extension")
+    page.go_back(wait_until="load")
+    page.wait_for_url(base + PREFIX + "/")
+    expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI")
+
+def run(base):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            for width in WIDTHS:
+                context = browser.new_context(viewport={"width": width, "height": 900},
+                                              reduced_motion="reduce", service_workers="block")
+                context.route("**/*", lambda route: route.continue_()
+                              if route.request.url.startswith(base + "/") else route.abort())
+                try:
+                    for route in (PREFIX + "/", PROJECT):
+                        page = context.new_page()
+                        page.set_default_timeout(10000)
+                        try:
+                            check_page(page, base + route, width)
+                            if route == PREFIX + "/" and width == 1280:
+                                check_search(page, base)
+                        finally:
+                            page.close()
+                finally:
+                    context.close()
+                print(f"PASS public static site keyboard/layout at {width}px")
+        finally:
+            browser.close()
+
+if __name__ == "__main__":
+    export = Path("out").resolve()
+    assert (export / "index.html").is_file(), "build the Pages export first"
+    with TemporaryDirectory() as directory:
+        (Path(directory) / PREFIX[1:]).symlink_to(export, target_is_directory=True)
+        with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=directory)) as server:
+            worker = Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                run(f"http://127.0.0.1:{server.server_port}")
+            finally:
+                server.shutdown()
+                worker.join()

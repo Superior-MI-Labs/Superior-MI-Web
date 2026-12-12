@@ -221,17 +221,20 @@ export function NetworkExplorer({
           <kbd>⌘/Ctrl K</kbd>
         </div>
 
+        <p className="sr-only" role="status">
+          {query.trim() ? `${searchResults.length} matching public nodes` : ""}
+        </p>
         {query.trim() ? (
-          <div className="network-search__results" role="listbox">
+          <div className="network-search__results" role="group" aria-label="Search results">
             {searchResults.length > 0 ? (
               searchResults.map((node) => (
                 <button
                   key={node.id}
                   type="button"
-                  role="option"
-                  aria-selected={node.id === activeNodeId}
+                  aria-current={node.id === activeNodeId ? "page" : undefined}
                   onClick={() => {
                     setQuery("");
+                    searchInput.current?.focus();
                     activateRoute(node.route);
                   }}
                 >
