@@ -18,6 +18,22 @@ describe("shared public application library", () => {
       expect(Object.keys(project).sort()).toEqual(["id","source","status","summary","title","website"]);
     }
   });
+  it("distinguishes flagship products from research prototypes without changing public destinations", () => {
+    const projects = getPublicProjects(siteRegistry);
+    expect(projects.filter(project => project.status === "building").map(project => project.id).sort()).toEqual([
+      "ecosystem.technologies.applications.browser-extension",
+      "ecosystem.technologies.applications.chatgpt-integration",
+    ]);
+    expect(projects.filter(project => project.status === "research").map(project => project.id).sort()).toEqual([
+      "ecosystem.technologies.applications.atlas",
+      "ecosystem.technologies.applications.nexus",
+      "ecosystem.technologies.applications.studio",
+      "ecosystem.technologies.applications.tabletop",
+      "ecosystem.technologies.applications.worlds",
+    ]);
+    expect(siteRegistry.requireNode("ecosystem.technologies.air").status).toBe("research");
+    expect(siteRegistry.requireNode("hub").status).toBe("building");
+  });
   it("includes a new ordinary public project without a second catalog", () => {
     const node: SiteNodeDefinition = {
       id: "ecosystem.technologies.applications.fixture",
