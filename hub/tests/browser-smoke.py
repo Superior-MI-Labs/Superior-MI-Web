@@ -57,16 +57,19 @@ def check_recovery(page, width):
     help_link.focus()
     expect(help_link).to_be_focused()
     page.keyboard.press("Enter")
+    page.wait_for_url("**/account-help", wait_until="load")
     assert urlsplit(page.url).path == "/account-help"
     check_layout(page, width, "/account-help")
     expect(page.get_by_role("heading", name="Account access help")).to_be_visible()
     page.go_back(wait_until="load")
+    page.wait_for_url("**/sign-in-error", wait_until="load")
     assert urlsplit(page.url).path == "/sign-in-error"
     check_layout(page, width, "/sign-in-error")
     link = page.get_by_role("link", name="Return to Hub", exact=True)
     link.focus()
     expect(link).to_be_focused()
     page.keyboard.press("Enter")
+    page.wait_for_url("**/", wait_until="load")
     assert urlsplit(page.url).path == "/"
     check_layout(page, width, "/")
 
