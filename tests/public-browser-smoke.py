@@ -14,6 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 WIDTHS = (320, 390, 1280)
 PREFIX = "/Superior-MI-Web"
 PROJECT = PREFIX + "/ecosystem/technologies/applications/browser-extension/"
+ECOSYSTEM = PREFIX + "/ecosystem/"
 
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
@@ -36,8 +37,27 @@ def check_page(page, url, width):
     expect(page.get_by_role("main")).to_be_in_viewport()
     assert urlsplit(page.url).fragment == "main-content"
 
+def check_workspace(page, base):
+    main = page.get_by_role("main")
+    expect(main.get_by_text("Public environment", exact=True)).to_be_visible()
+    expect(main.get_by_text("No account required", exact=True)).to_be_visible()
+    expect(main.get_by_role("heading", name="Products in development")).to_be_visible()
+    expect(main.get_by_role("heading", name="Research and experiments")).to_be_visible()
+    expect(main.get_by_role("navigation", name="Workspace sections")).to_be_visible()
+    expect(main.get_by_role("link", name="Explore ecosystem")).to_have_attribute("href", ECOSYSTEM)
+    expect(main.locator(".workspace-tile")).to_have_count(3)
+    expect(main.locator(".workspace-project-list li")).to_have_count(5)
+    expect(page.locator(".react-flow")).to_have_count(0)
+    assert main.locator('a[href*="/hub/account"]').count() == 0
+    assert main.locator("input, form").count() == 0
+    product = main.locator(".workspace-tile").filter(has=main.get_by_role("heading", name="Superior MI Browser Extension"))
+    # The canonical route is available from a normal link without graph interaction.
+    expect(product).to_have_attribute("href", PROJECT)
+
 def check_search(page, base):
     page.goto(base + PREFIX + "/", wait_until="load")
+    page.get_by_role("link", name="Explore ecosystem", exact=True).click()
+    page.wait_for_url(base + ECOSYSTEM)
     # Wait for the interactive graph before exercising client navigation.
     expect(page.locator(".react-flow__node").first).to_be_visible(timeout=15000)
     search = page.get_by_role("searchbox", name="Explore network")
@@ -54,8 +74,8 @@ def check_search(page, base):
     page.wait_for_url(base + PROJECT)
     expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Browser Extension")
     page.go_back(wait_until="load")
-    page.wait_for_url(base + PREFIX + "/")
-    expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI")
+    page.wait_for_url(base + ECOSYSTEM)
+    expect(page.get_by_role("heading", level=1)).to_have_text("Superior MI Ecosystem")
 
 def run(base):
     with sync_playwright() as playwright:
@@ -72,8 +92,10 @@ def run(base):
                         page.set_default_timeout(10000)
                         try:
                             check_page(page, base + route, width)
-                            if route == PREFIX + "/" and width == 1280:
-                                check_search(page, base)
+                            if route == PREFIX + "/":
+                                check_workspace(page, base)
+                                if width == 1280:
+                                    check_search(page, base)
                         finally:
                             page.close()
                 finally:

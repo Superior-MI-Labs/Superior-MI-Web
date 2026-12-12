@@ -1,8 +1,5 @@
-import { NodeExperience } from "@/components/node-experience";
-import { siteRegistry } from "@/registry";
+import { PublicWorkspace } from "@/components/public-workspace";
 
 export default function HomePage() {
-  return (
-    <NodeExperience node={siteRegistry.requireNode(siteRegistry.rootId)} />
-  );
+  return <PublicWorkspace />;
 }
