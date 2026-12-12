@@ -50,7 +50,11 @@ def check_workspace(page, base):
     expect(page.locator(".react-flow")).to_have_count(0)
     assert main.locator('a[href*="/hub/account"]').count() == 0
     assert main.locator("input, form").count() == 0
-    product = main.locator(".workspace-tile").filter(has=main.get_by_role("heading", name="Superior MI Browser Extension"))
+    # The inner locator is evaluated relative to each tile, not the outer main.
+    product = main.locator(".workspace-tile").filter(
+        has=page.get_by_role("heading", name="Superior MI Browser Extension", exact=True)
+    )
+    expect(product).to_have_count(1)
     # The canonical route is available from a normal link without graph interaction.
     expect(product).to_have_attribute("href", PROJECT)
 
