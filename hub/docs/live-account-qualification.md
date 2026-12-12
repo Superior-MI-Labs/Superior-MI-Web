@@ -63,3 +63,6 @@ Confirm anonymous help contains general data/support guidance without personal a
 
 ## AC7a interface and evidence review
 Use a normal browser and narrow viewport (320 and 390 CSS pixels), desktop and keyboard navigation. Verify Account Help link and privacy anchor, each help topic target and return to account, no credential form on help, and no misleading device/integration capability. Exercise existing sign-out/recovery navigation only with controlled identities. Record exact release, finite status and any visual/keyboard defect, without account data. Anonymous markup tests do not qualify signed-in browser rendering or accessibility. The credential pilot remains disabled; do not attempt enrollment for this review.
+
+## AC3c2 policy visibility
+Use the existing Check sign-in methods action. Verify that environment MFA/passkey settings are reported separately from personal enrollment, and missing or malformed settings remain Not reported. Confirm the expanded public read still returns the expected password configuration. No security setting change, credential enrollment or session removal is part of this test. The password-only provider query remains unchanged for its other callers.
