@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-ROUTES = ("/", "/applications", "/account-help")
+ROUTES = ("/", "/applications", "/account-help", "/sign-in-error")
 WIDTHS = (320, 390, 1280)
 TOPICS = (
     "access-title", "verify-title", "linking-title",
@@ -49,6 +49,27 @@ def check_help(page):
     assert urlsplit(page.url).path == "/", "help return navigation failed"
     expect(page.get_by_role("heading", level=1)).to_be_visible()
 
+def check_recovery(page, width):
+    expect(page.get_by_role("heading", name="Sign-in could not be completed")).to_be_visible()
+    expect(page.get_by_role("link", name="Try again", exact=True)).to_have_attribute("href", "/sign-in")
+    # Follow only local public help/return routes, never initiate provider sign-in.
+    help_link = page.get_by_role("main").get_by_role("link", name="Account access help", exact=True)
+    help_link.focus()
+    expect(help_link).to_be_focused()
+    page.keyboard.press("Enter")
+    assert urlsplit(page.url).path == "/account-help"
+    check_layout(page, width, "/account-help")
+    expect(page.get_by_role("heading", name="Account access help")).to_be_visible()
+    page.go_back(wait_until="load")
+    assert urlsplit(page.url).path == "/sign-in-error"
+    check_layout(page, width, "/sign-in-error")
+    link = page.get_by_role("link", name="Return to Hub", exact=True)
+    link.focus()
+    expect(link).to_be_focused()
+    page.keyboard.press("Enter")
+    assert urlsplit(page.url).path == "/"
+    check_layout(page, width, "/")
+
 def run(base):
     parsed = urlsplit(base)
     assert parsed.scheme == "http" and parsed.hostname == "127.0.0.1"
@@ -82,6 +103,8 @@ def run(base):
                             if path == "/account-help":
                                 check_help(page)
                                 check_layout(page, width, "/")
+                            elif path == "/sign-in-error":
+                                check_recovery(page, width)
                         finally:
                             page.close()
                 finally:
