@@ -22,7 +22,7 @@ export default async function Account(){
   <div className="page-intro"><span className="eyebrow">Superior MI / Account Center</span><h1>Your account</h1><p>Manage your identity and explore the Superior MI ecosystem.</p></div>
   <div className="account-layout">
    <aside className="account-sidebar"><nav aria-label="Account sections">
-    <a href="#overview">Overview</a><a href="#profile">Personal information</a><a href="#security">Sign-in &amp; security</a><a href="#devices">Devices</a><a href="#integrations">Integrations</a><a href="#applications">Applications</a>
+    <a href="#overview">Overview</a><a href="#profile">Personal information</a><a href="#security">Sign-in &amp; security</a><a href="#devices">Devices</a><a href="#integrations">Integrations</a><a href="#applications">Applications</a><a href="#privacy">Privacy &amp; data</a>
    </nav><p className="small">Private staging environment</p></aside>
    <div className="account-content">
     <section className="panel account-overview" id="overview" aria-labelledby="overview-title"><div className="account-avatar" aria-hidden="true">SM</div><div className="account-identity"><span className="status-label">Signed in</span><h2 id="overview-title">{profile.name==="Not provided"?"Superior MI account":profile.name}</h2><p>{profile.email}</p></div></section>
@@ -33,6 +33,7 @@ export default async function Account(){
      <section className="panel" id="integrations" aria-labelledby="integrations-title"><h2 id="integrations-title">Integrations</h2><span className="availability-label">Not available in staging</span><p>Connected services require their own authorization. This Hub cannot yet list or disconnect integrations.</p></section>
     </div>
     <section className="panel" id="applications" aria-labelledby="applications-title"><h2 id="applications-title">Application library</h2><p>Explore public projects. Opening a project does not share your account or grant access to private resources.</p><a className="button" href="/applications">Browse applications</a></section>
+    <section className="panel" id="privacy" aria-labelledby="privacy-title"><h2 id="privacy-title">Privacy &amp; data</h2><p>Your Superior MI account is distinct from the data and permissions held by individual applications.</p><dl className="profile-fields"><div><dt>Account identity</dt><dd>Managed by WorkOS</dd></div><div><dt>Application resources</dt><dd>Managed by the owning application</dd></div><div><dt>Local files and devices</dt><dd>Managed by your device and authorized local applications</dd></div><div><dt>Account data requests</dt><dd>Staging support required</dd></div></dl><p className="small">Signing out does not delete your identity, application data or local files. The Hub has no separate profile database or self-service account export or deletion operation.</p><a href="/account-help#data-title">Data access, deletion and support information</a></section>
    </div>
   </div>
  </div>;

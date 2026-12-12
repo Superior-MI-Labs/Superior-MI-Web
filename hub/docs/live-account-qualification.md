@@ -57,3 +57,6 @@ Do not set the optional pilot flags until live A/B and recent-authentication evi
 
 ## AC3c1 session overview
 When deployed, use Check sign-in methods in a controlled signed-in account. If multiple sessions are available, confirm the provider-reported rows and exact current browser marker; repeat from a separate browser profile, and confirm no cross-account data. A missing current session or unavailable lookup is not an empty account or proof of revocation. No device registration or session removal test is included. Record only finite outcomes, not identifiers or screenshots containing personal data. Prior operator report was provisional; optional A/B was not separately confirmed.
+
+## AC6a lifecycle transparency acceptance
+Confirm anonymous help contains general data/support guidance without personal account values or credential forms. In a signed-in account, verify Privacy & data navigation, correct description of data ownership and explicit unavailability of self-service export/deletion. Follow the help anchor and return to Account. Check mobile layout and keyboard focus. No data requests, deletions, credential changes or actual support fulfillment are part of this presentation test. Do not interpret this as production legal/privacy acceptance.
