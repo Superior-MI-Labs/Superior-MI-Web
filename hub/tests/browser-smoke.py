@@ -33,6 +33,19 @@ def check_skip(page):
     page.keyboard.press("Enter")
     expect(page.locator("#main-content")).to_be_focused()
 
+def check_library(page):
+    # Grouping is a presentation of existing registry maturity, not access.
+    products = page.get_by_role("region", name="Products and development projects (2)")
+    research = page.get_by_role("region", name="Research prototypes (5)")
+    expect(products.get_by_role("listitem")).to_have_count(2)
+    expect(research.get_by_role("listitem")).to_have_count(5)
+    for title in ("Superior MI Browser Extension", "Superior MI ChatGPT Integration"):
+        expect(products.get_by_role("link", name="Open " + title, exact=True)).to_be_visible()
+    for title in ("Visual Atlas", "Atlas Worlds", "Nexus", "Interactive Tabletop", "Superior MI Studio"):
+        expect(research.get_by_role("link", name="Open " + title, exact=True)).to_be_visible()
+    assert products.bounding_box()["y"] < research.bounding_box()["y"]
+    expect(page.get_by_role("main").get_by_role("listitem")).to_have_count(7)
+
 def check_help(page):
     topics = page.get_by_role("navigation", name="Help topics")
     for topic in TOPICS:
@@ -110,7 +123,9 @@ def run(base):
                             assert response and response.status == 200
                             check_layout(page, width, path)
                             check_skip(page)
-                            if path == "/account-help":
+                            if path == "/applications":
+                                check_library(page)
+                            elif path == "/account-help":
                                 check_help(page)
                                 check_layout(page, width, "/")
                             elif path == "/sign-in-error":
