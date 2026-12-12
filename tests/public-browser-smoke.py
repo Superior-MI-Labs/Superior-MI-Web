@@ -13,7 +13,8 @@ from playwright.sync_api import expect, sync_playwright
 
 WIDTHS = (320, 390, 768, 1280)
 PREFIX = "/Superior-MI-Web"
-PROJECT = PREFIX + "/ecosystem/technologies/applications/browser-extension/"
+APPLICATIONS = PREFIX + "/ecosystem/technologies/applications/"
+PROJECT = APPLICATIONS + "browser-extension/"
 ECOSYSTEM = PREFIX + "/ecosystem/"
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -33,7 +34,7 @@ def check_page(page, url, width):
     expect(header.locator('[aria-current]')).to_have_count(1)
     if urlsplit(url).path == PREFIX + "/":
         expect(header.get_by_role("link", name="Superior MI", exact=True)).to_have_attribute("aria-current", "page")
-    elif urlsplit(url).path == PROJECT:
+    elif urlsplit(url).path in (PROJECT, APPLICATIONS):
         expect(nav.get_by_role("link", name="Ecosystem", exact=True)).to_have_attribute("aria-current", "location")
     assert page.evaluate("document.documentElement.clientWidth") == width
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), url
@@ -66,6 +67,20 @@ def check_workspace(page, base):
     expect(product).to_have_count(1)
     # The canonical route is available from a normal link without graph interaction.
     expect(product).to_have_attribute("href", PROJECT)
+
+def check_application_directory(page):
+    main = page.get_by_role("main")
+    products = main.get_by_role("region", name="Products in development")
+    research = main.get_by_role("region", name="Research and experiments")
+    expect(products.locator(".node-card")).to_have_count(2)
+    expect(research.locator(".node-card")).to_have_count(5)
+    for slug in ("browser-extension", "chatgpt-integration"):
+        expect(products.locator(f'a.node-card[href="{APPLICATIONS}{slug}/"]')).to_have_count(1)
+        expect(research.locator(f'a.node-card[href="{APPLICATIONS}{slug}/"]')).to_have_count(0)
+    for slug in ("atlas", "worlds", "nexus", "tabletop", "studio"):
+        expect(research.locator(f'a.node-card[href="{APPLICATIONS}{slug}/"]')).to_have_count(1)
+        expect(products.locator(f'a.node-card[href="{APPLICATIONS}{slug}/"]')).to_have_count(0)
+    expect(research.locator(".status--research")).to_have_count(5)
 
 def check_content_layout(page, width, graph_first):
     experience = page.locator(".node-experience")
@@ -127,7 +142,7 @@ def run(base):
                 context.route("**/*", lambda route: route.continue_()
                               if route.request.url.startswith(base + "/") else route.abort())
                 try:
-                    for route in (PREFIX + "/", PROJECT, ECOSYSTEM):
+                    for route in (PREFIX + "/", PROJECT, ECOSYSTEM, APPLICATIONS):
                         page = context.new_page()
                         page.set_default_timeout(10000)
                         try:
@@ -137,6 +152,8 @@ def run(base):
                                 if width == 1280:
                                     check_search(page, base)
                             else:
+                                if route == APPLICATIONS:
+                                    check_application_directory(page)
                                 check_content_layout(page, width, graph_first=route == ECOSYSTEM)
                         finally:
                             page.close()

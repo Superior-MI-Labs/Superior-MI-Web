@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { siteRegistry } from "@/registry";
-import { getPublicProjects } from "@/registry/public-projects";
+import { getPublicApplicationGroups, PUBLIC_APPLICATIONS_ID } from "@/registry/public-projects";
 
 function publicNode(id: string) {
   const node = siteRegistry.requireNode(id);
@@ -10,14 +10,12 @@ function publicNode(id: string) {
 
 export function PublicWorkspace() {
   const root = publicNode(siteRegistry.rootId);
-  const products = publicNode("ecosystem.technologies.applications");
+  const products = publicNode(PUBLIC_APPLICATIONS_ID);
   const labs = publicNode("ecosystem.labs");
   const hub = publicNode("hub");
   const ecosystem = publicNode("ecosystem");
   const developers = publicNode("developers");
-  const projects = getPublicProjects(siteRegistry);
-  const development = projects.filter(project => project.status !== "research" && publicNode(project.id).type === "product");
-  const research = projects.filter(project => project.status === "research");
+  const { products: development, research } = getPublicApplicationGroups(siteRegistry);
   const areas = siteRegistry.getChildren(root.id).filter(node => node.visibility === "public");
   return (
     <main className="public-workspace" id="main-content" tabIndex={-1}>
@@ -70,7 +68,7 @@ export function PublicWorkspace() {
             <div className="workspace-panel">
               <p>Independent prototypes for exploration and engineering research. These are not production-ready services.</p>
               <ul className="workspace-project-list">
-                {research.map(project => <li key={project.id}><Link href={siteRegistry.getRoute(project.id)}>{project.title}<span className="status status--research">research</span></Link></li>)}
+                {research.map(project => <li key={project.id}><Link href={siteRegistry.getRoute(project.id)}>{project.title}<span className={"status status--" + project.status}>{project.status}</span></Link></li>)}
               </ul>
             </div>
           </section>
