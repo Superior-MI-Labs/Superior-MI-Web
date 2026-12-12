@@ -37,3 +37,5 @@ AC3b5c #41 merged 60c36a19cb733b1be8db67bb7b2adc4efb8f085a and consolidated pass
 AC3b6 #42 is live at 026d30cf120ed57dc1c39c668b4c795e83570587; operator provisionally reports browser checklist success. Enrollment remains disabled and AC3b7 hardening remains outstanding. AC3c1 independently evolves read-only provider session visibility through the existing inventory action without new authority or requests.
 
 AC3c1 #43 merged 2e3f603ef27fcf89c6e3b61d8bb5cf7dd83837e2 after all three workflows passed. AC6a candidate adds account privacy/data transparency and support boundaries, without new data processing or lifecycle mutations. Independent credential security and live acceptance gates remain open.
+
+AC6a #44 merged ecf367f6b23c1e711c58bfd91a4e7bb93d345794 after three successful workflows. AC7a candidate refines existing navigation and explicit release-evidence gates. Do not expand product scope while credential security, independent account isolation/revocation and owner-specific lifecycle acceptance remain unresolved.

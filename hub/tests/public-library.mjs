@@ -32,6 +32,12 @@ export async function checkPublicLibrary(request,{requireDedicated=false}={}){
   assert.match(body,/not a published production privacy policy/);
   assert.ok(!body.includes('id="privacy"'),"help rendered protected privacy section");
   assert.ok(body.includes('href="/sign-in"'),"help must reuse existing hosted sign-in");
+  for(const id of ["access-title","verify-title","linking-title","social-title","data-title","support-title"]){
+   assert.ok(body.includes('href="#'+id+'"'),"help topic missing link: "+id);
+   assert.ok(body.includes('id="'+id+'"'),"help topic missing target: "+id);
+  }
+  assert.ok(body.includes('href="/account"'),"help must link back to account center");
+  assert.ok(!/<input\b|<form\b/i.test(body),"public help must not collect account inputs");
   assert.ok(!body.includes('id="profile"')&&!body.includes('id="security"'),"help rendered account sections");
  }
  let library=html;
